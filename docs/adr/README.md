@@ -14,6 +14,9 @@
 | [0006](./GUIDERS-FSHARP-ADR-0006-adr-lifecycle-verifiable-facts.md) | ADR lifecycle as Correspondence | Accepted | Correspondence L1′/L3; kinds in wire JSON |
 | [0007](./GUIDERS-FSHARP-ADR-0007-open-build-ssot-ftc-correspondence.md) | Open build SSOT — FTC + Correspondence | Draft | P0 F# first-class; MSBuild as legacy port |
 | [0008](./GUIDERS-FSHARP-ADR-0008-invocation-surfaces-model.md) | Invocation surfaces F# model | Accepted · I0 | `Modeling.Invocation` — SurfaceId, registry, pipeline DU |
+| [0009](./GUIDERS-FSHARP-ADR-0009-document-open-language-profile-routing.md) | Document open → language profile routing | Accepted · Implemented | `IDocumentLanguageProfile` (Code Center plugin routing) |
+| [0010](./GUIDERS-FSHARP-ADR-0010-property-based-testing-conformance.md) | Property-based conformance (FsCheck) | Accepted | Conformance laws `∀…` (`FsCheck 3.6.0`) |
+| [0012](./GUIDERS-FSHARP-ADR-0012-parametric-language-spine-from-dashspec.md) | Parametric language spine $\mathcal{L}(\Sigma)$ from `DashSpec.Modeling.Parse` | Accepted | Branch `feat/lang-generalize`: cherry-pick compiler pipeline (`DashSpec @ 471ee3d6`) + generalize by $\Sigma$ |
 
 ## Related
 

@@ -1,0 +1,73 @@
+# GUIDERS-FSHARP-ADR-0012: Параметрический языковой каркас $\mathcal{L}(\Sigma)$ на базе зрелого среза `DashSpec.Modeling.Parse`
+
+| | |
+|---|---|
+| **Status** | Accepted (направление и поэтапный план волн 1–3; ветка `feat/lang-generalize`) |
+| **Date** | 2026-12-10 |
+| **Tags** | #guiders #fsharp #language #grammar #dashspec #generalization #formal-language #ast #pbt |
+| **Related** | [GUIDERS-FSHARP-ADR-0002](./GUIDERS-FSHARP-ADR-0002-model-guild-fsharp-ownership.md) · [GUIDERS-FSHARP-ADR-0009](./GUIDERS-FSHARP-ADR-0009-document-open-language-profile-routing.md) · [GUIDERS-FSHARP-ADR-0010](./GUIDERS-FSHARP-ADR-0010-property-based-testing-conformance.md) · `DashSpec.Modeling.Parse` (`471ee3d6`) · `AIGuiders.Platform.Modeling.Language` |
+
+---
+
+## Context
+
+Платформе требуется единый, зрелый языковой каркас для декларативных языков с блочной и потоковой семантикой (в первую очередь — для грядущего архитектурного языка `feat/archanalyze`, далее для `GDL` и в перспективе для самого `DashSpec`), при соблюдении трёх ограничений:
+
+1. **Не переписывать работающий движок с нуля.** В `AI-Guiders/dash-spec` (проверено на коммите `471ee3d6533a2ba8a8861bf643b06339b61e3af3`) уже отлажен компиляторный конвейер (`DashSpec.Modeling.Parse` + базовые типы в `DashSpec.Modeling.Core`): лексинг с индуктивной алгеброй операторов (`OperatorAtom`, `Operator.Composite`), `BlockSyntax` (`{ … }` и `… end kind`), спаносохраняющий AST (`SurfaceSyntax`), `BlockFormatter`, `AstPrinter`, `Construct`, `UnitGrammar`, `BlockGrammar`, `FlowPorts` / `FlowLinks`, `UnitIndex`, `ModuleImportResolver`, `UnitProjector` и `GrammarGraph`.
+2. **Не рефакторить и не ломать сам `DashSpec`.** `DashSpec` продолжает работать на своём контуре без каких-либо изменений; переезд `DashSpec` на общий слой — опциональный будущий шаг.
+3. **Не смешивать с сырыми прототипами.** Экспериментальная кодогенерация `GdlLanguageWorkbench` остаётся изолированной на ветке `feature/gdl-2.0`; данный трек (`feat/lang-generalize`) опирается только на проверенный компиляторный конвейер из `DashSpec.Modeling.Parse` и `DashSpec.Modeling.Core`.
+
+---
+
+## Decision
+
+### 1. Математическая модель: формальный язык $\mathcal{L}(\Sigma)$ как обобщение по алфавиту
+
+Любой язык семейства (`DashSpec`, `GDL`, `Arch` и др.) определяется одной и той же грамматической машиной, параметризованной **алфавитом $\Sigma$ (`LanguageAlphabet`)** и правилами проекции:
+
+$$\mathcal{L}(\Sigma) = \Sigma_{\text{keywords, modules, blocks, literals, schemas, ports, transitions}} \;\oplus\; \text{Shared Engine } (\text{Lexer} \to \text{SurfaceSyntax} \to \text{Unit/Block/Construct} \to \text{Wiring} \to \text{GrammarGraph})$$
+
+- **Ядро** (`AIGuiders.Platform.Modeling.Language.Parse`) не знает конкретных предметных существительных (`dashboard`, `card`, `diagram`, `heatmap`, `guild`, `ldap`).
+- **Конкретный язык** задаёт лишь свой `LanguageAlphabet` ($\Sigma$), схемы конструктов/свойств и плагины `UnitProjector` (`Declaration | Consumer | Root`).
+
+### 2. Точный переносимый срез (cherry-pick по составу модулей, без рендера и предметки `DashSpec`)
+
+Источник переноса: `AI-Guiders/dash-spec @ 471ee3d6`. В `src/AIGuiders.Platform.Modeling.Language.Parse/` переносятся **только** доменно-нейтральные файлы компиляторного конвейера:
+
+| Слой | Источник в `dash-spec` | Что **НЕ** переносится |
+|---|---|---|
+| **Ядро типов / ошибок / графов** | `DashSpec.Modeling.Core/{ParseErrors,Diagnostics,SubgrammarRegistry,ImportKind,WiringGraph,TypeSystem,ValueTypes,DataFlowGraph}.fs` | `IanaZoneConverter`, `TimeShiftToIanaResolver`, `UtcOffsetZoneLiteral`, `FlowPlacementAnchors`, `BuiltinScalarTransforms`, `DashSpecRules` |
+| **Лексинг и синтаксис** | `DashSpec.Modeling.Parse/Lexing/*`, `Syntax/*`, `BlockSyntax.fs`, `Formatting/*`, `Table/TableLiteral.fs`, `Alias/AliasBlockParser.fs` | — |
+| **Конструкты и грамматики** | `Construct.fs`, `PropertySchemas.fs`, `AccessorGrammar.fs`, `MemberGrammar.fs`, `BlockGrammar.fs`, `UnitGrammar.fs`, `PropertyBlockParser.fs`, `ParserUtilities.fs`, `ParseOptions.fs` | — |
+| **Потоки и модули** | `DataFlow/{FlowPortsParser,FlowLinkParser,FlowLinkBlockParser}.fs`, `Document/{UnitSource,UnitIndex,UnitImport,ModuleImportGuard,ModuleImportResolver,UnitProjector}.fs` | `Card/`, `Diagram/`, `Filter/`, `DataSource/`, `Layout/`, `Toolbar/`, `CompositeSql`, `ManagedViews`, `Dashboard*` |
+
+### 3. Четыре точечные правки (точки обобщения $\Sigma$)
+
+После переноса среза и выравнивания имён (`DashSpec.*` $\to$ `AIGuiders.Platform.Modeling.Language.*`) выполняются ровно четыре точечных обобщения:
+
+1. **Алфавит ключевых слов и доменные литералы (`Lexing`):**
+   - `DashSpecKeywords` заменяется передаваемым `LanguageAlphabet` (`ModuleKinds`, `BlockKinds`, `ControlKeywords`, `Subgrammars`, `ImportKinds`).
+   - Доменные литералы (`RelativeDay`, `TimeShift`, `IanaZone` с `ianaRegionPrefixes`, `HexColor`) выносятся из жёсткого `TokenKind` в подключаемый `ILiteralClassifier` (или `DomainLiteral of kind: string * text: string`), оставляя в базовом `TokenKind` только универсальные токены.
+2. **Опрос субграмматик в `SurfaceSyntax`:**
+   - Остаточные частные проверки (`isCardsParent`, `isLayoutSubBlock`) заменяются единым опросом `SubgrammarRegistry` из активного $\Sigma$.
+3. **Развязка `GrammarGraph` и `UnitProjector` от конкретных подсистем:**
+   - Удаляются две боковые ссылки из ядра (`open DashSpec.Modeling.Parse.Diagram` в `GrammarGraph`, `open DashSpec.Modeling.Parse.Layout` в `UnitProjector`); соответствующие реестры (`DomainKindRegistry`, `ContainerRules`, `LineTransitions`) поставляются через конфигурацию языка $\Sigma$.
+4. **Конфигурация проекта и мост к IDE (`UnitIndex` + `Modeling.Language`):**
+   - `UnitIndex` и `ModuleImportResolver` отвязываются от `DashSpecProjectConfig` в пользу нейтрального `LanguageProjectConfig`.
+   - Проекция диагностик, символов и `GrammarGraph.expectedAt` подключается к контрактам из `AIGuiders.Platform.Modeling.Language` (`Kernel.fs`).
+
+### 4. Порядок реализации и критерий готовности (волны 1–3 + PBT по ADR-0010)
+
+| Волна | Состав | Критерий проверки |
+|---|---|---|
+| **Волна 1** | `LanguageAlphabet` ($\Sigma$) + `Lexing` + `Syntax` + `Formatting` + `AstPrinter` + `SubgrammarRegistry` | `dotnet test` с PBT-свойствами (`FsCheck` по ADR-0010: спаны, round-trip форматирования/печати, проверка на **двух независимых алфавитах** — мини-`DashSpec` и мини-`Arch`) |
+| **Волна 2** | `TableLiteral` + `Construct` + `PropertySchemas` + `Accessor/Member/Block/UnitGrammar` + `FlowPorts` / `FlowLinks` | Тесты парсинга таблиц, конструктов и потоковых рёбер `a [p] -> [q] b` над двумя алфавитами |
+| **Волна 3** | `UnitSource` + `UnitIndex` + `ModuleImportGuard/Resolver` + `UnitProjector` + `GrammarGraph` + мост к `Modeling.Language` | Многофайловые проекты с `import … from …` + `stdlib`, `expectedAt` комплишн и зелёный `dotnet test` всей солюшн |
+
+---
+
+## Consequences
+
+- `guiders-fsharp` получает боевой, доменно-независимый языковой компиляторный слой без ожидания доработки `feature/gdl-2.0` и без какого-либо вмешательства в `DashSpec`.
+- Ветка `feat/archanalyze` (`guiders-platform`) сможет описать язык архитектурных правил как первый чистый алфавит $\Sigma$ поверх `AIGuiders.Platform.Modeling.Language.Parse`, сосредоточившись на исполнительной части (`ArchitectureOracle`, `ArchUnitNET`, CLI `RoslynProbe`, аудит лицензий).
+- `DashSpec` в будущем сможет мигрировать на этот общий пакет по желанию, просто подставив свой `LanguageAlphabet` и плагины `UnitProjector`.
