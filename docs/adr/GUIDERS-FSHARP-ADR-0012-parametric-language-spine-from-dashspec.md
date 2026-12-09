@@ -5,15 +5,15 @@
 | **Status** | Accepted (направление и поэтапный план волн 1–3; ветка `feat/lang-generalize`) |
 | **Date** | 2026-12-10 |
 | **Tags** | #guiders #fsharp #language #grammar #dashspec #generalization #formal-language #ast #pbt |
-| **Related** | [GUIDERS-FSHARP-ADR-0002](./GUIDERS-FSHARP-ADR-0002-model-guild-fsharp-ownership.md) · [GUIDERS-FSHARP-ADR-0009](./GUIDERS-FSHARP-ADR-0009-document-open-language-profile-routing.md) · [GUIDERS-FSHARP-ADR-0010](./GUIDERS-FSHARP-ADR-0010-property-based-testing-conformance.md) · `DashSpec.Modeling.Parse` (`471ee3d6`) · `AIGuiders.Platform.Modeling.Language` |
+| **Related** | [GUIDERS-FSHARP-ADR-0002](./GUIDERS-FSHARP-ADR-0002-model-guild-fsharp-ownership.md) · [GUIDERS-FSHARP-ADR-0009](./GUIDERS-FSHARP-ADR-0009-document-open-language-profile-routing.md) · [GUIDERS-FSHARP-ADR-0010](./GUIDERS-FSHARP-ADR-0010-property-based-testing-conformance.md) · `DashSpec.Modeling.Parse` (`d2836e95`) · `AIGuiders.Platform.Modeling.Language` |
 
 ---
 
 ## Context
 
-Платформе требуется единый, зрелый языковой каркас для декларативных языков с блочной и потоковой семантикой (в первую очередь — для грядущего архитектурного языка `feat/archanalyze`, далее для `GDL` и в перспективе для самого `DashSpec`), при соблюдении трёх ограничений:
+Платформе требуется единый, зрелый языковой каркас для декларативных языков с блочной и потоковой семантикой (в первую очередь — для `GDL` и в перспективе для самого `DashSpec` и будущих DSL вроде архитектурного). При проектировании соблюдаются три ограничения:
 
-1. **Не переписывать работающий движок с нуля.** В `AI-Guiders/dash-spec` (проверено на коммите `471ee3d6533a2ba8a8861bf643b06339b61e3af3`) уже отлажен компиляторный конвейер (`DashSpec.Modeling.Parse` + базовые типы в `DashSpec.Modeling.Core`): лексинг с индуктивной алгеброй операторов (`OperatorAtom`, `Operator.Composite`), `BlockSyntax` (`{ … }` и `… end kind`), спаносохраняющий AST (`SurfaceSyntax`), `BlockFormatter`, `AstPrinter`, `Construct`, `UnitGrammar`, `BlockGrammar`, `FlowPorts` / `FlowLinks`, `UnitIndex`, `ModuleImportResolver`, `UnitProjector` и `GrammarGraph`.
+1. **Не переписывать работающий движок с нуля.** В `AI-Guiders/dash-spec` (проверено на коммите `d2836e95` после предварительной нарезки переросших файлов в `Syntax/`) уже отлажен компиляторный конвейер (`DashSpec.Modeling.Parse` + базовые типы в `DashSpec.Modeling.Core`): лексинг с индуктивной алгеброй операторов (`OperatorAtom`, `Operator.Composite`), `BlockSyntax` (`{ … }` и `… end kind`), спаносохраняющий AST (`SurfaceSyntax`), `BlockFormatter`, `AstPrinter`, `Construct`, `UnitGrammar`, `BlockGrammar`, `FlowPorts` / `FlowLinks`, `UnitIndex`, `ModuleImportResolver`, `UnitProjector` и `GrammarGraph`.
 2. **Не рефакторить и не ломать сам `DashSpec`.** `DashSpec` продолжает работать на своём контуре без каких-либо изменений; переезд `DashSpec` на общий слой — опциональный будущий шаг.
 3. **Не смешивать с сырыми прототипами.** Экспериментальная кодогенерация `GdlLanguageWorkbench` остаётся изолированной на ветке `feature/gdl-2.0`; данный трек (`feat/lang-generalize`) опирается только на проверенный компиляторный конвейер из `DashSpec.Modeling.Parse` и `DashSpec.Modeling.Core`.
 
@@ -32,7 +32,7 @@ $$\mathcal{L}(\Sigma) = \Sigma_{\text{keywords, modules, blocks, literals, schem
 
 ### 2. Точный переносимый срез (cherry-pick по составу модулей, без рендера и предметки `DashSpec`)
 
-Источник переноса: `AI-Guiders/dash-spec @ 471ee3d6`. В `src/AIGuiders.Platform.Modeling.Language.Parse/` переносятся **только** доменно-нейтральные файлы компиляторного конвейера:
+Источник переноса: `AI-Guiders/dash-spec @ d2836e95`. В `src/AIGuiders.Platform.Modeling.Language.Parse/` переносятся **только** доменно-нейтральные файлы компиляторного конвейера:
 
 | Слой | Источник в `dash-spec` | Что **НЕ** переносится |
 |---|---|---|

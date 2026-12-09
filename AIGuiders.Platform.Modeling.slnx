@@ -42,6 +42,7 @@
     <Project Path="src/AIGuiders.Platform.Modeling.Navigation/AIGuiders.Platform.Modeling.Navigation.fsproj" />
     <Project Path="src/AIGuiders.Platform.Modeling.Notations.Argument/AIGuiders.Platform.Modeling.Notations.Argument.fsproj" />
     <Project Path="src/AIGuiders.Platform.Modeling.Language/AIGuiders.Platform.Modeling.Language.fsproj" />
+    <Project Path="src/AIGuiders.Platform.Modeling.Language.Parse/AIGuiders.Platform.Modeling.Language.Parse.fsproj" />
     <Project Path="src/AIGuiders.Platform.Modeling.Language.Adapters.Fcs/AIGuiders.Platform.Modeling.Language.Adapters.Fcs.fsproj" />
     <Project Path="src/AIGuiders.Platform.Modeling.Language.Adapters.Gdl/AIGuiders.Platform.Modeling.Language.Adapters.Gdl.fsproj" />
     <Project Path="src/AIGuiders.Platform.Modeling.Language.Adapters.Sql/AIGuiders.Platform.Modeling.Language.Adapters.Sql.fsproj" />
@@ -73,5 +74,6 @@
     <Project Path="tests/AIGuiders.Platform.Modeling.Notations.Bracket.Tests/AIGuiders.Platform.Modeling.Notations.Bracket.Tests.fsproj" />
     <Project Path="tests/AIGuiders.Platform.Modeling.Notations.Command.Tests/AIGuiders.Platform.Modeling.Notations.Command.Tests.fsproj" />
     <Project Path="tests/AIGuiders.Platform.Modeling.Notations.Core.Tests/AIGuiders.Platform.Modeling.Notations.Core.Tests.fsproj" />
+    <Project Path="tests/AIGuiders.Platform.Modeling.Language.Parse.Tests/AIGuiders.Platform.Modeling.Language.Parse.Tests.fsproj" />
   </Folder>
 </Solution>
