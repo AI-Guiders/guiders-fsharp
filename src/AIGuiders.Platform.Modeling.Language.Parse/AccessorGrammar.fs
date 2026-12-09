@@ -39,7 +39,7 @@ module AccessorGrammar =
 
     let expectSegmentCount (accessor: Accessor) (count: int) (message: string) =
         if accessor.SegmentCount <> count then
-            let detail = message.Replace("{name}", accessor.Dotted, StringComparison.Ordinal)
+            let detail = $"{message} ({accessor.Dotted})"
             raise (LanguageParseException(detail))
 
     let readQualifiedName (reader: TokenReader) =

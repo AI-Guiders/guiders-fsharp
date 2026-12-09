@@ -2,7 +2,6 @@ namespace AIGuiders.Platform.Modeling.Language.Parse.Document
 
 open System
 open System.Collections.Generic
-open System.IO
 open AIGuiders.Platform.Modeling.Language.Parse
 open AIGuiders.Platform.Modeling.Language.Parse.Core
 open AIGuiders.Platform.Modeling.Language.Parse.DataFlow
@@ -27,6 +26,7 @@ type CompiledUnit =
 type CompilationResult =
     { Units: CompiledUnit[]
       TypeCatalog: TypeCatalog
+      WiringGraph: WiringGraph
       Diagnostics: CompiledUnitDiagnostic[] }
 
     member this.HasErrors : bool =
@@ -105,7 +105,6 @@ module LanguageCompiler =
         (registry: UnitProjectorRegistry)
         (options: LanguageCompileOptions)
         (projectRoot: string option)
-        (index: UnitIndex)
         (sources: (string * string) list)
         : CompilationResult =
         let diags = ResizeArray<CompiledUnitDiagnostic>()
@@ -116,6 +115,11 @@ module LanguageCompiler =
                 let treeOpt, envOpt = parseOne alphabet options.Grammars path text diags
                 path, text, treeOpt, envOpt)
 
+        let index =
+            parsedSources
+            |> Seq.map (fun (path, text, _, envOpt) -> path, text, envOpt)
+            |> fun parsed -> UnitIndex.ofEnvelopes alphabet parsed options.IncludeStdlib
+
         let sortedSources =
             parsedSources
             |> List.sortBy (fun (path, _, _, envOpt) ->
@@ -123,7 +127,21 @@ module LanguageCompiler =
                 roleOrder registry kindOpt, path)
 
         let typeDefs = ResizeArray<RowTypeDef>()
+        let flowGraphs = ResizeArray<string * FlowGraph>()
         let compiledUnits = ResizeArray<CompiledUnit>()
+
+        let validateContainerBlocks (path: string) (text: string) (blocks: BlockDeclarationSyntax[]) =
+            for blk in blocks do
+                match registry.TryResolveBlockValidator blk.Opener.Keyword with
+                | Some validator ->
+                    try
+                        validator.Validate blk
+                    with :? LanguageParseException as ex ->
+                        let off = if ex.SourceOffset.HasValue then Some ex.SourceOffset.Value else Some blk.Span.Start
+                        diags.Add
+                            { Path = path
+                              Diagnostic = offsetDiag text off ex.Code ex.Severity ex.Message }
+                | None -> ()
 
         for (path, text, treeOpt, envOpt) in sortedSources do
             let mutable resolvedImports = [||]
@@ -136,16 +154,7 @@ module LanguageCompiler =
                 for d in impRes.Diagnostics do
                     diags.Add { Path = path; Diagnostic = d }
 
-                // Validate any `ports` blocks inside the unit
-                for blk in env.View.Blocks do
-                    if String.Equals(blk.Opener.Keyword, "ports", StringComparison.OrdinalIgnoreCase) then
-                        try
-                            FlowPortsParser.projectPortsFromAst blk.Members |> ignore
-                        with :? LanguageParseException as ex ->
-                            let off = if ex.SourceOffset.HasValue then Some ex.SourceOffset.Value else Some blk.Span.Start
-                            diags.Add
-                                { Path = path
-                                  Diagnostic = offsetDiag text off ex.Code ex.Severity ex.Message }
+                validateContainerBlocks path text env.View.Blocks
 
                 match registry.TryResolve env.Kind with
                 | Some plugin ->
@@ -161,6 +170,8 @@ module LanguageCompiler =
                         payloadOpt <- Some payload
                         match payload with
                         | :? (RowTypeDef[]) as defs -> typeDefs.AddRange defs
+                        | :? FlowUnitProjection as fp -> flowGraphs.Add(path, fp.Graph)
+                        | :? FlowGraph as fg -> flowGraphs.Add(path, fg)
                         | _ -> ()
                     with
                     | :? LanguageParseException as ex ->
@@ -210,8 +221,24 @@ module LanguageCompiler =
                         LanguageDiagnostic.create 0 0 0 0 err desc.Severity
                         |> LanguageDiagnostic.withCode desc.Code }
 
+        // Type-check all FlowGraphs against the compiled TypeCatalog
+        for path, fg in flowGraphs do
+            if fg.Nodes.Count > 0 then
+                for fdiag in FlowGraph.typeCheck fg catalog do
+                    diags.Add
+                        { Path = path
+                          Diagnostic =
+                            LanguageDiagnostic.create 0 0 0 0 fdiag.Message LanguageDiagnosticSeverity.Error
+                            |> LanguageDiagnostic.withCode fdiag.Code }
+
+        let wiringGraph =
+            compiledUnits
+            |> Seq.map (fun u -> u.Kind, u.Id, u.Envelope, u.Payload)
+            |> fun items -> WiringGraphBuilder.build items catalog
+
         { Units = compiledUnits.ToArray()
           TypeCatalog = catalog
+          WiringGraph = wiringGraph
           Diagnostics = diags.ToArray() }
 
     let compileInMemory
@@ -220,9 +247,6 @@ module LanguageCompiler =
         (options: LanguageCompileOptions)
         (units: (string * string) seq)
         : CompilationResult =
-        if options.IncludeStdlib then
-            UnitSource.registerCoreStdlib ()
-
         let userList = units |> Seq.toList
         let stdlibTypeSources =
             if options.IncludeStdlib then
@@ -233,8 +257,7 @@ module LanguageCompiler =
                 []
 
         let allSources = stdlibTypeSources @ userList
-        let index = UnitIndex.buildFromUnits alphabet allSources options.IncludeStdlib
-        compileEntries alphabet registry options None index allSources
+        compileEntries alphabet registry options None allSources
 
     let compileFilesWithSource
         (source: ILanguageWorkspaceSource)
@@ -255,7 +278,7 @@ module LanguageCompiler =
         (options: LanguageCompileOptions)
         (paths: string seq)
         : CompilationResult =
-        compileFilesWithSource (LanguageWorkspaceSource.active ()) alphabet registry options paths
+        compileFilesWithSource LanguageWorkspaceSource.empty alphabet registry options paths
 
     let compileProjectWithSource
         (source: ILanguageWorkspaceSource)
@@ -264,9 +287,6 @@ module LanguageCompiler =
         (options: LanguageCompileOptions)
         (projectDirectory: string)
         : CompilationResult =
-        if options.IncludeStdlib then
-            UnitSource.registerCoreStdlib ()
-
         let files = UnitIndex.corpusFilesWithSource source alphabet options.ProjectOptions projectDirectory
         let userSources =
             files
@@ -281,8 +301,7 @@ module LanguageCompiler =
                 []
 
         let allSources = stdlibTypeSources @ userSources
-        let index = UnitIndex.buildFromUnitsWithSource source alphabet allSources options.IncludeStdlib
-        compileEntries alphabet registry options (Some projectDirectory) index allSources
+        compileEntries alphabet registry options (Some projectDirectory) allSources
 
     let compileProject
         (alphabet: LanguageAlphabet)
@@ -290,7 +309,7 @@ module LanguageCompiler =
         (options: LanguageCompileOptions)
         (projectDirectory: string)
         : CompilationResult =
-        compileProjectWithSource (LanguageWorkspaceSource.active ()) alphabet registry options projectDirectory
+        compileProjectWithSource LanguageWorkspaceSource.empty alphabet registry options projectDirectory
 
     let compileUnit
         (alphabet: LanguageAlphabet)

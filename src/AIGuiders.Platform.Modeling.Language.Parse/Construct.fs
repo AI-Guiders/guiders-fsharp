@@ -3,6 +3,7 @@ namespace AIGuiders.Platform.Modeling.Language.Parse
 open System
 open System.Collections.Generic
 open AIGuiders.Platform.Modeling.Language.Parse.Core
+open AIGuiders.Platform.Modeling.Language.Parse.Lexing
 open AIGuiders.Platform.Modeling.Language.Parse.Syntax
 
 /// <summary>
@@ -29,15 +30,7 @@ module Construct =
     let private isUnset (cell: string) =
         String.IsNullOrWhiteSpace cell || cell = "-"
 
-    let unquote (raw: string) : string =
-        if isNull raw then
-            ""
-        else
-            let t = raw.Trim()
-            if t.Length >= 2 && ((t.[0] = '"' && t.[t.Length - 1] = '"') || (t.[0] = '\'' && t.[t.Length - 1] = '\'')) then
-                t.Substring(1, t.Length - 2)
-            else
-                t
+    let unquote (raw: string) : string = PipeTable.unquote raw
 
     let tryParseBool (raw: string option) : bool option =
         match raw with

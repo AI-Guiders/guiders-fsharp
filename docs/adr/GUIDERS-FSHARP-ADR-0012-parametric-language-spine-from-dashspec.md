@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Accepted & Implemented (волны 1–3 выполнены на ветке `feat/lang-generalize`) |
+| **Status** | Accepted & Implemented (волны 1–4 выполнены на ветке `feat/lang-generalize`) |
 | **Date** | 2026-12-10 |
 | **Tags** | #guiders #fsharp #language #grammar #dashspec #generalization #formal-language #ast #pbt |
 | **Related** | [GUIDERS-FSHARP-ADR-0002](./GUIDERS-FSHARP-ADR-0002-model-guild-fsharp-ownership.md) · [GUIDERS-FSHARP-ADR-0009](./GUIDERS-FSHARP-ADR-0009-document-open-language-profile-routing.md) · [GUIDERS-FSHARP-ADR-0010](./GUIDERS-FSHARP-ADR-0010-property-based-testing-conformance.md) · `DashSpec.Modeling.Parse` (`d2836e95`) · `AIGuiders.Platform.Modeling.Language` |
@@ -62,7 +62,20 @@ $$\mathcal{L}(\Sigma) = \Sigma_{\text{keywords, modules, blocks, literals, schem
 |---|---|---|
 | **Волна 1** | `LanguageAlphabet` ($\Sigma$) + `Lexing` + `Syntax` + `Formatting` + `AstPrinter` + `SubgrammarRegistry` | Выполнено (`3a82d60`); `FsCheck` свойства по спанам, форматированию и изоляции $\Sigma$ |
 | **Волна 2** | `TableLiteral` + `Construct` + `PropertySchemas` + `Accessor/Member/Block/UnitGrammar` + `FlowPorts` / `FlowLinks` + `TypeProjector` + `RuleManifest`/`RuleTexts` | Выполнено (`50c72bd`); эквивалентность форм `Construct`, проекция типов/потоков и самоописание в `.ds` фикстурах |
-| **Волна 3** | `CoreStdlib` (`rules`, `texts`, `operators`, `types/time.ds`) + `ILanguageWorkspaceSource` порт + `LanguageProjectConfig` + `UnitSource/UnitIndex` + `ModuleImportGuard/Resolver` + `UnitProjector` + `LanguageCompiler` + `GrammarGraph` + `LanguageServerBridge` | Выполнено; многофайловые проекты с `import … from Language.Std` и `dotnet test AIGuiders.Platform.Modeling.slnx` (0 ошибок) |
+| **Волна 3** | `CoreStdlib` (`rules`, `texts`, `operators`, `types/time.lang`) + `ILanguageWorkspaceSource` порт + `LanguageProjectConfig` + `UnitSource/UnitIndex` + `ModuleImportGuard/Resolver` + `UnitProjector` + `LanguageCompiler` + `GrammarGraph` + `LanguageServerBridge` | Выполнено (`c98242f`, `3e33dfb`); расширения файлов (`.ds`/`.gdl`/`.lang`) и ключевые слова входа (`EntryKeywords`) вынесены в `LanguageAlphabet` |
+| **Волна 4** | Полный паритет AST/графа (`LanguageObjectRef`, `TypeInvariantLaws`, `AstPrinter` type-synthesis/merge/roundTrip/HTML, `GrammarGraph.diagnoseStatementTokens`, `FlowGraphProjector` + `FlowGraph.typeCheck`, `WiringGraph` на `LanguageObjectRef`), однопроходный конвейер (`Lexer.tokenizeHeader` + `UnitIndex.ofEnvelopes`) и инвариантные гейты | Выполнено (`feat/lang-generalize`); `TextBoundaryInvariantTests` + `FederationPhase34ChecklistTests` зелёные; микроядро готово к внешним плагинам (вкл. субграмматики Living Spec) |
+
+---
+
+## Инварианты ядра
+
+1. **Один лексинг слева, внутри — ноды и граф, текст на выходе (`TextBoundaryInvariantTests`):**
+   - `LanguageCompiler` парсит каждый юнит ровно один раз (`parseOne`) и строит `UnitIndex.ofEnvelopes`, `ModuleImportResolver`, `FlowGraph`, `WiringGraph` и `BlockFormatter`/`AstPrinter` поверх `SurfaceAstNode` и типизированного `LanguageObjectRef` / `DotSyntax`.
+   - За пределами `Lexing/` (включая `PipeTable`), `Formatting/` и `Syntax/AstPrinter.fs` запрещены `Regex`, `.Split`, `.Substring`, `.IndexOf`, `.LastIndexOf`, `.Replace`.
+2. **Без прямого IO и глобального мутабельного стейта (`FederationPhase34ChecklistTests`, `TextBoundaryInvariantTests`):**
+   - Вся работа с ФС идёт через явный `ILanguageWorkspaceSource`; `UnitGrammar` работает только с `ParseTree`/`SurfaceAstNode`; `LanguageCompiler` не зависит от конкретных парсеров блоков (валидация через `UnitProjectorRegistry`).
+3. **Микроядро + плагины:**
+   - Базовый движок расширяется через `LanguageAlphabet`, `UnitProjectorRegistry` (проекторы юнитов и валидаторы блоков) и `GrammarConfig`, не вшивая предметные сущности в ядро.
 
 ---
 

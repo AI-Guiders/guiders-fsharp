@@ -8,7 +8,7 @@ open System.Collections.Generic
 type FlowNodeKind =
     | Source
     | Transformer
-    | ApplyFilters
+    | Stage of kind: string
     | Composite
 
 type FlowPort =

@@ -8,13 +8,13 @@ module ParserUtilities =
         TokenReader(Lexer.tokenize alphabet text, sourceText = text)
 
     /// Reads optional `ref <id>` postfix without crossing a newline.
-    let tryReadLayoutRef (reader: TokenReader) =
+    let tryReadRef (reader: TokenReader) =
         if reader.TryKeywordSameLine "ref" then
             Some(reader.ReadIdentSameLine())
         else
             None
 
-    let parseFilterPlacementList (reader: TokenReader) (endKind: string) (blockName: string) =
+    let parseCommaList (reader: TokenReader) (endKind: string) (blockName: string) =
         if reader.IsOnNewline() then
             reader.SkipNewlines()
             PropertyBlockParser.parseCommaListBlock reader endKind blockName

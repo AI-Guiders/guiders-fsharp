@@ -82,16 +82,7 @@ module TypeProjector =
         parseTypeBlockAfterKeyword reader
 
     let private parseTypeString (typeName: string) (rawType: string) : bool * SchemaType =
-        let parts = rawType.Split(' ', StringSplitOptions.RemoveEmptyEntries ||| StringSplitOptions.TrimEntries)
-        if parts.Length = 0 then
-            raise (LanguageParseException($"type '{typeName}': field type is required."))
-        let optional, rem =
-            if eqCI parts.[0] "optional" then
-                true, parts.[1..]
-            elif parts.[0].StartsWith('?') && parts.[0].Length > 1 then
-                true, Array.append [| parts.[0].Substring(1) |] parts.[1..]
-            else
-                false, parts
+        let optional, rem = PipeTable.parseOptionalTypeTokens rawType
         if rem.Length = 0 then
             raise (LanguageParseException($"type '{typeName}': field type is required."))
         elif eqCI rem.[0] "array" then

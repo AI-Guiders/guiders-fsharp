@@ -3,6 +3,7 @@ namespace AIGuiders.Platform.Modeling.Language.Parse.Document
 open System
 open System.Collections.Generic
 open System.IO
+open AIGuiders.Platform.Modeling.Language.Parse
 open AIGuiders.Platform.Modeling.Language.Parse.Core
 open AIGuiders.Platform.Modeling.Language.Parse.Lexing
 open AIGuiders.Platform.Modeling.Language.Parse.Project
@@ -110,23 +111,55 @@ module UnitIndex =
         (options: LanguageProjectOptions)
         (projectDirectory: string)
         : string[] =
-        corpusFilesWithSource (LanguageWorkspaceSource.active ()) alphabet options projectDirectory
+        corpusFilesWithSource LanguageWorkspaceSource.empty alphabet options projectDirectory
 
     let corpusFiles (alphabet: LanguageAlphabet) (projectDirectory: string) : string[] =
         corpusFilesWithOptions alphabet LanguageProjectOptions.defaultOptions projectDirectory
 
     let private readEntryFromText (alphabet: LanguageAlphabet) (path: string) (text: string) : UnitIndexEntry option =
-        let nsOpt = UnitSource.namespaceOf text
-        let kindOpt = UnitSource.moduleKindOf alphabet text
-        let idOpt = UnitSource.moduleIdOf text
-        if nsOpt.IsSome || idOpt.IsSome then
+        let meta = UnitSource.readHeaderMeta alphabet text
+        if meta.Namespace.IsSome || meta.ModuleId.IsSome then
             Some
                 { Path = path
-                  Namespace = nsOpt |> Option.defaultValue ""
-                  Kind = kindOpt
-                  ModuleId = idOpt }
+                  Namespace = meta.Namespace |> Option.defaultValue ""
+                  Kind = meta.Kind
+                  ModuleId = meta.ModuleId }
         else
             None
+
+    let ofEnvelopes
+        (alphabet: LanguageAlphabet)
+        (parsedUnits: seq<string * string * UnitGrammar.UnitEnvelope option>)
+        (includeEmbedded: bool)
+        : UnitIndex =
+        let entries = ResizeArray<UnitIndexEntry>()
+        let seen = HashSet<string>(StringComparer.OrdinalIgnoreCase)
+
+        for path, text, envOpt in parsedUnits do
+            if seen.Add path then
+                match envOpt with
+                | Some env ->
+                    let kindOpt =
+                        if LanguageAlphabet.isModuleKeyword alphabet env.Kind then Some(env.Kind.ToLowerInvariant())
+                        else None
+                    entries.Add
+                        { Path = path
+                          Namespace = env.Namespace |> Option.defaultValue ""
+                          Kind = kindOpt
+                          ModuleId = Some env.Id }
+                | None ->
+                    match readEntryFromText alphabet path text with
+                    | Some e -> entries.Add e
+                    | None -> ()
+
+        if includeEmbedded then
+            for KeyValue(path, text) in UnitSource.coreStdlibUnits.Value do
+                if seen.Add path then
+                    match readEntryFromText alphabet path text with
+                    | Some e -> entries.Add e
+                    | None -> ()
+
+        UnitIndex(entries :> IReadOnlyList<_>)
 
     let private readEntry (source: ILanguageWorkspaceSource) (alphabet: LanguageAlphabet) (path: string) =
         try
@@ -140,7 +173,7 @@ module UnitIndex =
             seq {
                 yield! paths
                 if includeEmbedded then
-                    yield! UnitSource.embeddedUnitPaths ()
+                    yield! UnitSource.coreStdlibPaths ()
             }
         let seen = HashSet<string>(StringComparer.OrdinalIgnoreCase)
         let entries = ResizeArray<UnitIndexEntry>()
@@ -152,7 +185,7 @@ module UnitIndex =
         UnitIndex(entries :> IReadOnlyList<_>)
 
     let buildFromFiles (alphabet: LanguageAlphabet) (paths: seq<string>) (includeEmbedded: bool) : UnitIndex =
-        buildFromFilesWithSource (LanguageWorkspaceSource.active ()) alphabet paths includeEmbedded
+        buildFromFilesWithSource LanguageWorkspaceSource.empty alphabet paths includeEmbedded
 
     let buildFromUnitsWithSource (source: ILanguageWorkspaceSource) (alphabet: LanguageAlphabet) (units: seq<string * string>) (includeEmbedded: bool) : UnitIndex =
         let entries = ResizeArray<UnitIndexEntry>()
@@ -163,7 +196,7 @@ module UnitIndex =
                 | Some e -> entries.Add e
                 | None -> ()
         if includeEmbedded then
-            for path in UnitSource.embeddedUnitPaths () do
+            for path in UnitSource.coreStdlibPaths () do
                 if seen.Add path then
                     match readEntry source alphabet path with
                     | Some e -> entries.Add e
@@ -171,7 +204,7 @@ module UnitIndex =
         UnitIndex(entries :> IReadOnlyList<_>)
 
     let buildFromUnits (alphabet: LanguageAlphabet) (units: seq<string * string>) (includeEmbedded: bool) : UnitIndex =
-        buildFromUnitsWithSource (LanguageWorkspaceSource.active ()) alphabet units includeEmbedded
+        buildFromUnitsWithSource LanguageWorkspaceSource.empty alphabet units includeEmbedded
 
     let buildWithSource
         (source: ILanguageWorkspaceSource)
@@ -187,7 +220,7 @@ module UnitIndex =
         (options: LanguageProjectOptions)
         (projectDirectory: string)
         : UnitIndex =
-        buildWithSource (LanguageWorkspaceSource.active ()) alphabet options projectDirectory
+        buildWithSource LanguageWorkspaceSource.empty alphabet options projectDirectory
 
     let build (alphabet: LanguageAlphabet) (projectDirectory: string) : UnitIndex =
         buildWithOptions alphabet LanguageProjectOptions.defaultOptions projectDirectory

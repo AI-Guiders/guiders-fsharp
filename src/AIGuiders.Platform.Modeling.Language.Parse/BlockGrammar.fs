@@ -112,27 +112,18 @@ module BlockGrammar =
         (values: Dictionary<string, string>)
         (spanStart: int)
         =
-        let splitColumnAlias (text: string) =
-            let idx = text.IndexOf(" as ", StringComparison.OrdinalIgnoreCase)
-            if idx > 0 then
-                let colPart = text.Substring(0, idx).Trim()
-                let lblPart = Construct.unquote (text.Substring(idx + 4).Trim())
-                colPart, Some lblPart
-            else
-                Construct.unquote text, None
-
         for key, vTrim in Construct.normalizeObjectTableCells rawRows specs.ContainsKey do
             match specs.TryGetValue key with
             | true, spec ->
                 match spec.ValueType with
                 | PropertySchemas.PropertyValueType.ColumnBinding ->
-                    let col, aliasOpt = splitColumnAlias vTrim
+                    let col, aliasOpt = PipeTable.splitColumnAlias vTrim
                     values.[key] <- col
                     match aliasOpt with
                     | Some lbl -> values.[key + "_as"] <- lbl
                     | None -> ()
                 | PropertySchemas.PropertyValueType.CommaList ->
-                    values.[key] <- (Construct.unquote vTrim).Replace(" , ", ", ", StringComparison.Ordinal)
+                    values.[key] <- PipeTable.normalizeCommaSpacing (Construct.unquote vTrim)
                 | _ ->
                     values.[key] <- Construct.unquote vTrim
             | false, _ ->

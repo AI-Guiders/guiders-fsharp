@@ -38,12 +38,7 @@ module PropertyBlockParser =
         let endKind = resolveEndKind blockName
         parseWithEndKind reader schema blockName endKind allowExtensionProperties allowQuotedKeys None
 
-    let private unwrapQuotes (raw: string) =
-        let trimmed = raw.Trim()
-        if trimmed.Length >= 2 && trimmed.[0] = '"' && trimmed.[trimmed.Length - 1] = '"' then
-            trimmed.Substring(1, trimmed.Length - 2)
-        else
-            trimmed
+    let private unwrapQuotes (raw: string) = PipeTable.unquote raw
 
     /// <summary>Project property values from typed PropertyAssignment and `use` ClauseDeclaration members.</summary>
     let projectPropertiesFromAst
@@ -78,7 +73,11 @@ module PropertyBlockParser =
                         else
                             raise (LanguageInvalidValueException($"Property '{p.Key}' in {blockName} requires a scalar value.", p.Key, p.Span.Start))
                     | PropertyValueType.CommaList ->
-                        values.[p.Key] <- p.ValueText.Replace(" , ", ", ", StringComparison.Ordinal)
+                        match p.Value with
+                        | PropertyValueSyntax.CommaList items ->
+                            values.[p.Key] <- String.Join(", ", items |> Array.map (fun i -> i.Text))
+                        | _ ->
+                            values.[p.Key] <- PipeTable.normalizeCommaSpacing p.ValueText
                     | PropertyValueType.RestOfLine
                     | PropertyValueType.DateRange
                     | PropertyValueType.QualifiedName ->

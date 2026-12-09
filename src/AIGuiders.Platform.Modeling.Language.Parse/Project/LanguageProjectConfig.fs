@@ -3,6 +3,7 @@ namespace AIGuiders.Platform.Modeling.Language.Parse.Project
 open System
 open System.Collections.Generic
 open System.IO
+open AIGuiders.Platform.Modeling.Paths
 open AIGuiders.Platform.Modeling.Language.Parse
 open AIGuiders.Platform.Modeling.Language.Parse.Core
 open AIGuiders.Platform.Modeling.Language.Parse.Lexing
@@ -29,14 +30,18 @@ module LanguageProjectOptions =
             match normalized.UnitFileExtensions with
             | [] -> [ "*.lang" ]
             | exts -> exts |> List.map toGlob
+        let entryKeywords =
+            match normalized.EntryKeywords with
+            | [] -> [ "entry" ]
+            | kws -> kws
         { ProjectFilePatterns = projPatterns
           UnitFilePatterns = unitPatterns
-          EntryKeywords = [ "host"; "entry"; "deck" ] }
+          EntryKeywords = entryKeywords }
 
     let defaultOptions : LanguageProjectOptions =
         { ProjectFilePatterns = [ "*.langproj" ]
           UnitFilePatterns = [ "*.lang" ]
-          EntryKeywords = [ "host"; "entry"; "deck" ] }
+          EntryKeywords = [ "entry" ] }
 
 /// <summary>Typed project configuration (<c>module project &lt;id&gt;</c>) shared by compiler and IDE bridge.</summary>
 type LanguageProjectConfig =
@@ -53,10 +58,7 @@ type LanguageProjectConfig =
 
 module LanguageProjectConfig =
 
-    let private trimQuotes (value: string) =
-        let v = value.Trim()
-        if v.Length >= 2 && v.[0] = '"' && v.[v.Length - 1] = '"' then v.Substring(1, v.Length - 2)
-        else v
+    let private trimQuotes (value: string) = PipeTable.unquote value
 
     let private extractStringItems (prop: PropertySyntax) : string list =
         match prop.Value with
@@ -69,15 +71,7 @@ module LanguageProjectConfig =
         | PropertyValueSyntax.StringLiteral s when not (String.IsNullOrWhiteSpace s) ->
             [ s.Trim() ]
         | _ ->
-            let inner =
-                prop.ValueText.Trim()
-                |> fun v ->
-                    if v.StartsWith("[") && v.EndsWith("]") then v.Substring(1, v.Length - 2)
-                    else v
-
-            inner.Split(',', StringSplitOptions.RemoveEmptyEntries)
-            |> Array.map (fun part -> trimQuotes (part.Trim()))
-            |> Array.filter (fun s -> not (String.IsNullOrWhiteSpace s))
+            PipeTable.splitBracketOrCommaItems prop.ValueText
             |> Array.toList
 
     let parseTextWithOptions
@@ -175,7 +169,7 @@ module LanguageProjectConfig =
             parseTextWithOptions alphabet options projectRoot text
 
     let loadWithOptions (alphabet: LanguageAlphabet) (options: LanguageProjectOptions) (path: string) =
-        loadWithSource (LanguageWorkspaceSource.active ()) alphabet options path
+        loadWithSource LanguageWorkspaceSource.empty alphabet options path
 
     let load (alphabet: LanguageAlphabet) (path: string) =
         loadWithOptions alphabet LanguageProjectOptions.defaultOptions path
@@ -222,7 +216,7 @@ module LanguageProjectLocator =
         (options: LanguageProjectOptions)
         (directoryOpt: string option)
         =
-        tryFindConfigWithSource (LanguageWorkspaceSource.active ()) alphabet options directoryOpt
+        tryFindConfigWithSource LanguageWorkspaceSource.empty alphabet options directoryOpt
 
     let tryFindConfig (alphabet: LanguageAlphabet) (directoryOpt: string option) =
         tryFindConfigWithOptions alphabet LanguageProjectOptions.defaultOptions directoryOpt
@@ -250,7 +244,7 @@ module LanguageProjectLocator =
             | None -> startDir
 
     let resolveProjectRootWithOptions (options: LanguageProjectOptions) (fileOrDirectoryPath: string) : string =
-        resolveProjectRootWithSource (LanguageWorkspaceSource.active ()) options fileOrDirectoryPath
+        resolveProjectRootWithSource LanguageWorkspaceSource.empty options fileOrDirectoryPath
 
     let resolveProjectRoot (fileOrDirectoryPath: string) : string =
         resolveProjectRootWithOptions LanguageProjectOptions.defaultOptions fileOrDirectoryPath
@@ -260,7 +254,7 @@ module LanguageProjectMembership =
     let private isGlob (entry: string) = entry.Contains('*') || entry.Contains('?')
 
     let private expandEntry (source: ILanguageWorkspaceSource) (root: string) (entry: string) =
-        let normalized = entry.Replace('\\', '/')
+        let normalized = (LogicalPath.Create entry).Value
 
         if not (isGlob normalized) then
             [ Path.GetFullPath(Path.Combine(root, entry)) ]
@@ -294,11 +288,11 @@ module LanguageProjectMembership =
         positives |> Seq.filter (fun p -> not (excluded.Contains p)) |> Seq.toList :> IReadOnlyList<string>
 
     let expand (cfg: LanguageProjectConfig) =
-        expandWithSource (LanguageWorkspaceSource.active ()) cfg
+        expandWithSource LanguageWorkspaceSource.empty cfg
 
     let isDeclaredWithSource (source: ILanguageWorkspaceSource) (cfg: LanguageProjectConfig) (path: string) =
         cfg.Files.Count = 0
         || (expandWithSource source cfg |> Seq.contains (Path.GetFullPath path))
 
     let isDeclared (cfg: LanguageProjectConfig) (path: string) =
-        isDeclaredWithSource (LanguageWorkspaceSource.active ()) cfg path
+        isDeclaredWithSource LanguageWorkspaceSource.empty cfg path

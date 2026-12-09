@@ -2,6 +2,7 @@ namespace AIGuiders.Platform.Modeling.Language.Parse.Core
 
 open System
 open System.Collections.Concurrent
+open AIGuiders.Platform.Modeling.Language.Parse.Lexing
 
 /// <summary>Language rule identifier (SSOT).</summary>
 [<RequireQualifiedAccess>]
@@ -228,27 +229,15 @@ module RuleManifest =
         | _ -> LanguageDiagnosticSeverity.Error
 
     let ofPipeTable (tableText: string) : RuleManifest =
-        if String.IsNullOrWhiteSpace tableText then
-            empty
-        else
-            let lines =
-                tableText.Split([| '\r'; '\n' |], StringSplitOptions.RemoveEmptyEntries)
-                |> Array.map (fun l -> l.Trim())
-                |> Array.filter (fun l -> l.StartsWith('|'))
-
-            if lines.Length <= 1 then
-                empty
-            else
-                let checkers =
-                    lines.[1..]
-                    |> Array.choose (fun line ->
-                        let cells = line.Split('|', StringSplitOptions.RemoveEmptyEntries ||| StringSplitOptions.TrimEntries)
-                        if cells.Length >= 2 && not (cells.[0] |> Seq.forall (fun c -> c = '-' || c = ':')) then
-                            Some(cells.[0], parseSeverity cells.[1])
-                        else
-                            None)
-                    |> Map.ofArray
-                { Checkers = checkers }
+        let checkers =
+            PipeTable.parseRows tableText
+            |> Array.choose (fun cells ->
+                if cells.Length >= 2 then
+                    Some(cells.[0], parseSeverity cells.[1])
+                else
+                    None)
+            |> Map.ofArray
+        { Checkers = checkers }
 
     let isCheckerEnabled (manifest: RuleManifest) (checkerId: string) =
         manifest.Checkers.IsEmpty || manifest.Checkers.ContainsKey checkerId
@@ -266,33 +255,21 @@ module RuleTexts =
 
     let empty : RuleTexts = { TemplatesByLanguage = Map.empty }
 
-    let parseTemplates (tableText: string) : Map<string, string> =
-        if String.IsNullOrWhiteSpace tableText then
-            Map.empty
+    let private stripRulePrefix (raw: string) : string =
+        let segs = PipeTable.splitDotSegments raw
+        if segs.Length > 1 && String.Equals(segs.[0], "rule", StringComparison.OrdinalIgnoreCase) then
+            String.Join(".", segs.[1..])
         else
-            let lines =
-                tableText.Split([| '\r'; '\n' |], StringSplitOptions.RemoveEmptyEntries)
-                |> Array.map (fun l -> l.Trim())
-                |> Array.filter (fun l -> l.StartsWith('|'))
+            raw.Trim()
 
-            if lines.Length <= 1 then
-                Map.empty
+    let parseTemplates (tableText: string) : Map<string, string> =
+        PipeTable.parseRows tableText
+        |> Array.choose (fun cells ->
+            if cells.Length >= 2 then
+                Some(stripRulePrefix cells.[0], cells.[1])
             else
-                lines.[1..]
-                |> Array.choose (fun line ->
-                    let normalized = line.Replace(@"\|", "\u001F")
-                    let cells = normalized.Split('|', StringSplitOptions.RemoveEmptyEntries ||| StringSplitOptions.TrimEntries)
-                    if cells.Length >= 2 && not (cells.[0] |> Seq.forall (fun c -> c = '-' || c = ':')) then
-                        let key =
-                            if cells.[0].StartsWith("rule.", StringComparison.OrdinalIgnoreCase) then
-                                cells.[0].Substring(5)
-                            else
-                                cells.[0]
-                        let label = cells.[1].Replace("\u001F", "|")
-                        Some(key, label)
-                    else
-                        None)
-                |> Map.ofArray
+                None)
+        |> Map.ofArray
 
     let withLanguage (language: string) (tableText: string) (texts: RuleTexts) : RuleTexts =
         let key = language.Trim().ToLowerInvariant()
@@ -300,8 +277,7 @@ module RuleTexts =
         { TemplatesByLanguage = texts.TemplatesByLanguage |> Map.add key parsed }
 
     let tryResolveText (texts: RuleTexts) (key: string) (language: string option) : string option =
-        let normalizedKey =
-            if key.StartsWith("rule.", StringComparison.OrdinalIgnoreCase) then key.Substring(5) else key
+        let normalizedKey = stripRulePrefix key
         let langKey =
             language
             |> Option.map (fun l -> l.Trim().ToLowerInvariant())

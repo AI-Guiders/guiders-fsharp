@@ -104,6 +104,7 @@ type LanguageAlphabet =
     { Name: string
       UnitFileExtensions: string list
       ProjectFileExtensions: string list
+      EntryKeywords: string list
       ModuleKeywords: Set<string>
       HeaderOnlyModuleKeywords: Set<string>
       NamedBlockKeywords: Set<string>
@@ -148,6 +149,7 @@ module LanguageAlphabet =
         { Name = name
           UnitFileExtensions = []
           ProjectFileExtensions = []
+          EntryKeywords = []
           ModuleKeywords = Set.empty
           HeaderOnlyModuleKeywords = Set.empty
           NamedBlockKeywords = Set.empty
@@ -176,6 +178,11 @@ module LanguageAlphabet =
         { alphabet with
             UnitFileExtensions = normalizeExtensions alphabet.UnitFileExtensions
             ProjectFileExtensions = normalizeExtensions alphabet.ProjectFileExtensions
+            EntryKeywords =
+                alphabet.EntryKeywords
+                |> List.map (fun s -> s.Trim().ToLowerInvariant())
+                |> List.filter (fun s -> s.Length > 0)
+                |> List.distinct
             ModuleKeywords = Set.union (ciSet alphabet.ModuleKeywords) unitKws
             HeaderOnlyModuleKeywords = ciSet alphabet.HeaderOnlyModuleKeywords
             NamedBlockKeywords = ciSet alphabet.NamedBlockKeywords
@@ -214,6 +221,9 @@ module LanguageAlphabet =
     let isAnonymousBlockKeyword (alphabet: LanguageAlphabet) (value: string) : bool =
         not (String.IsNullOrWhiteSpace value)
         && alphabet.AnonymousBlockKeywords.Contains(value.Trim().ToLowerInvariant())
+
+    let isBlockKeyword (alphabet: LanguageAlphabet) (value: string) : bool =
+        isNamedBlockKeyword alphabet value || isAnonymousBlockKeyword alphabet value
 
     let isCoreKeyword (value: string) : bool =
         match value.Trim().ToLowerInvariant() with

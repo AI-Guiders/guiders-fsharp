@@ -1,6 +1,6 @@
 # Architecture Decision Records — guiders-fsharp
 
-**Lifecycle:** [status-lifecycle.md](./status-lifecycle.md) (Accepted vs Implemented).
+**Current topology:** [CURRENT-STATE.md](../CURRENT-STATE.md) · **Lifecycle:** [status-lifecycle.md](./status-lifecycle.md) (Accepted vs Implemented).
 
 ## Index
 
@@ -16,7 +16,7 @@
 | [0008](./GUIDERS-FSHARP-ADR-0008-invocation-surfaces-model.md) | Invocation surfaces F# model | Accepted · I0 | `Modeling.Invocation` — SurfaceId, registry, pipeline DU |
 | [0009](./GUIDERS-FSHARP-ADR-0009-document-open-language-profile-routing.md) | Document open → language profile routing | Accepted · Implemented | `IDocumentLanguageProfile` (Code Center plugin routing) |
 | [0010](./GUIDERS-FSHARP-ADR-0010-property-based-testing-conformance.md) | Property-based conformance (FsCheck) | Accepted | Conformance laws `∀…` (`FsCheck 3.6.0`) |
-| [0012](./GUIDERS-FSHARP-ADR-0012-parametric-language-spine-from-dashspec.md) | Parametric language spine $\mathcal{L}(\Sigma)$ from `DashSpec.Modeling.Parse` | Accepted | Branch `feat/lang-generalize`: cherry-pick compiler pipeline (`DashSpec @ 471ee3d6`) + generalize by $\Sigma$ |
+| [0012](./GUIDERS-FSHARP-ADR-0012-parametric-language-spine-from-dashspec.md) | Parametric language spine $\mathcal{L}(\Sigma)$ from `DashSpec.Modeling.Parse` | Accepted · Implemented | Branch `feat/lang-generalize`: `Language.Parse` microkernel over `dash-spec @ d2836e95` (`LanguageObjectRef`, `WiringGraph`, `GrammarGraph`, `TextBoundaryInvariantTests`) |
 
 ## Related
 

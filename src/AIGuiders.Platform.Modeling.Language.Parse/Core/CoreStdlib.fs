@@ -3,6 +3,8 @@ namespace AIGuiders.Platform.Modeling.Language.Parse.Core
 open System
 open System.IO
 open System.Reflection
+open AIGuiders.Platform.Modeling.Paths
+open AIGuiders.Platform.Modeling.Language.Parse.Lexing
 
 /// <summary>Embedded core stdlib resources (<c>stdlib/**/*.lang</c>) shipped with <c>AIGuiders.Platform.Modeling.Language.Parse</c>.</summary>
 module CoreStdlib =
@@ -19,7 +21,7 @@ module CoreStdlib =
         if String.IsNullOrWhiteSpace logicalPath then
             None
         else
-            let normalized = logicalPath.Replace('\\', '/').TrimStart('/')
+            let normalized = (LogicalPath.Create logicalPath).Value.TrimStart('/')
             use stream = assembly.GetManifestResourceStream(normalized)
             if isNull stream then
                 None

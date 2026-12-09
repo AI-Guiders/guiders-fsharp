@@ -90,3 +90,96 @@ module Wave3Tests =
         let bad = "module deck d1\nslot s1\n"
         let diagRes = LanguageServerBridge.diagnosticsForText TestAlphabets.miniGdl UnitProjectorRegistry.core "bad.gdl" bad
         Assert.Contains(diagRes.Diagnostics, fun d -> d.Id = "LP004" && d.Language = "mini-gdl")
+
+    [<Fact>]
+    let ``LanguageObjectRef, AstPrinter type synthesis/merge/roundTrip, and GrammarGraph diagnoseStatementTokens work over L(Sigma)`` () =
+        let r1 = LanguageObjectRef.parseWith TestAlphabets.miniDash "card.MainCard.title"
+        let r2 = LanguageObjectRef.parseWith TestAlphabets.miniDash "CARD.maincard.TITLE"
+        Assert.Equal(Some(LanguageObjectKind.Block "card"), r1.Kind)
+        Assert.Equal("MainCard.title", r1.Path.Text)
+        Assert.Equal(r1, r2)
+
+        let rGdl = LanguageObjectRef.parseWith TestAlphabets.miniGdl "slot.Primary"
+        Assert.Equal(Some(LanguageObjectKind.Block "slot"), rGdl.Kind)
+
+        let defs =
+            [| { Name = "SampleRow"
+                 Fields =
+                   [| RowFieldDef.create "Id" (SchemaType.Primitive SchemaPrimitive.Int) false
+                      RowFieldDef.create "Label" (SchemaType.Primitive SchemaPrimitive.String) true |] } |]
+
+        Assert.True(AstPrinter.roundTripHolds TestAlphabets.miniGdl "sample_types" defs)
+
+        let astUnit = AstPrinter.synthesizeTypesUnit TestAlphabets.miniGdl "sample_types" (Some "App.Types") defs
+        let added =
+            { Name = "ExtraRow"
+              Fields = [| RowFieldDef.create "Active" (SchemaType.Primitive SchemaPrimitive.Bool) false |] }
+        let merged = AstPrinter.mergeTypeIntoUnit TestAlphabets.miniGdl astUnit added
+        let mergedText = AstPrinter.print merged Formatting.FormatOptions.defaultOptions
+        let reparsed = AIGuiders.Platform.Modeling.Language.Parse.Types.TypeProjector.parseTypesModule TestAlphabets.miniGdl mergedText
+        Assert.Equal(2, reparsed.Length)
+
+        let html = AstPrinter.printHighlightedHtml TestAlphabets.miniGdl "GDL" "gdl" "module types t1\nend types\n"
+        Assert.Contains("lang-tok-module", html)
+        Assert.Contains("lang-fenced-block", html)
+
+        let badTree =
+            SurfaceSyntax.parseWithGrammars
+                (Wave2LineGrammars.standard TestAlphabets.miniDash.ControlKeywords)
+                TestAlphabets.miniDash
+                "module flow f1\nimport types\nend flow\n"
+        let modNode = SurfaceAst.members badTree.Root |> Array.find (function SurfaceAstNode.ModuleDeclaration _ -> true | _ -> false)
+        let impNode = SurfaceAst.members modNode |> Array.find (function SurfaceAstNode.ImportDeclaration _ -> true | _ -> false)
+        let span, msg = GrammarGraph.diagnoseStatementTokens TestAlphabets.miniDash GrammarConfig.empty (GrammarScope.Module "flow") impNode
+        Assert.True(span.Length > 0)
+        Assert.Contains("expected 'from'", msg, StringComparison.OrdinalIgnoreCase)
+
+    [<Fact>]
+    let ``LanguageCompiler runs FlowGraph.typeCheck, TypeInvariantLaws, and populates WiringGraph`` () =
+        let opts = { LanguageCompileOptions.defaultFor TestAlphabets.miniDash with IncludeStdlib = false }
+
+        let validFlow =
+            "module types t1\nnamespace App.Data\ntype RowA\n    int Id\nend type RowA\ntype RowB\n    string Name\nend type RowB\nend types\n"
+        let flowMismatch =
+            "module flow f_bad\nnamespace App.Data\nimport types from App.Data\nsource s1\n    ports\n        output stream out: RowA\n    end ports\nend source s1\ntransformer x1\n    ports\n        input stream inp: RowB\n        output stream out: RowB\n    end ports\nend transformer x1\ns1 -> x1\nend flow\n"
+
+        let resMismatch =
+            LanguageCompiler.compileInMemory TestAlphabets.miniDash UnitProjectorRegistry.core opts
+                [ ("t1.ds", validFlow); ("f_bad.ds", flowMismatch) ]
+        Assert.Contains(resMismatch.Diagnostics, fun d -> d.Diagnostic.Code = Some "DFLOW003")
+
+        let flowOk =
+            "module flow f_ok\nnamespace App.Data\nimport types from App.Data\nsource s1\n    ports\n        output stream out: RowA\n    end ports\nend source s1\ntransformer x1\n    ports\n        input stream inp: RowA\n        output stream out: RowB\n    end ports\nend transformer x1\ns1 -> x1\nend flow\n"
+
+        let resOk =
+            LanguageCompiler.compileInMemory TestAlphabets.miniDash UnitProjectorRegistry.core opts
+                [ ("t1.ds", validFlow); ("f_ok.ds", flowOk) ]
+        Assert.Empty(resOk.Diagnostics)
+        let s1Ref = LanguageObjectRef.ofKindAndId (LanguageObjectKind.Block "source") "s1"
+        let x1Ref = LanguageObjectRef.ofKindAndId (LanguageObjectKind.Block "transformer") "x1"
+        let rowARef = LanguageObjectRef.ofKindAndId LanguageObjectKind.Type "RowA"
+        Assert.True(resOk.WiringGraph.Nodes.ContainsKey s1Ref)
+        Assert.True(resOk.WiringGraph.Nodes.ContainsKey rowARef)
+        let flowEdges = resOk.WiringGraph.Edges |> Array.filter (fun e -> e.Kind = WiringEdgeKind.Flow)
+        Assert.Single(flowEdges) |> ignore
+        Assert.Equal(s1Ref, flowEdges.[0].From)
+        Assert.Equal(x1Ref, flowEdges.[0].To)
+        Assert.Equal(Some(DotSyntax.Ident "out"), flowEdges.[0].FromPort)
+        Assert.Equal(Some(DotSyntax.Ident "inp"), flowEdges.[0].ToPort)
+        let sliced = WiringGraph.sliceNeighborhood s1Ref 1 resOk.WiringGraph
+        Assert.True(sliced.Nodes.ContainsKey x1Ref)
+
+        let bodyWithHexAndErr = "module types t_hdr\nnamespace App.Hdr\ncolor = #ff0000\n\"unclosed"
+        Assert.Equal(Some "t_hdr", UnitSource.moduleIdOf bodyWithHexAndErr)
+        Assert.Equal(Some "App.Hdr", UnitSource.namespaceOf bodyWithHexAndErr)
+
+        let textsSrc = "module texts t_loc\nnamespace App.Loc\nlanguage = \"en-US\"\ncard.MainCard = \"Main Title\"\nend texts\n"
+        let textsRes = LanguageCompiler.compileUnit TestAlphabets.miniDash UnitProjectorRegistry.core textsSrc
+        Assert.Empty(textsRes.Diagnostics)
+        let textsDoc = textsRes.Units.[0].Payload.Value :?> TextsDocument
+        Assert.Contains(textsDoc.Bindings, fun b -> b.Target = LanguageObjectRef.ofKindAndId (LanguageObjectKind.Block "card") "MainCard" && b.Label = "Main Title")
+
+        let badDateTime =
+            "module types t_dt\ntype DateTime\n    string WrongField\nend type DateTime\nend types\n"
+        let resDt = LanguageCompiler.compileUnit TestAlphabets.miniGdl UnitProjectorRegistry.core badDateTime
+        Assert.Contains(resDt.Diagnostics, fun d -> d.Diagnostic.Code = Some "LP019")

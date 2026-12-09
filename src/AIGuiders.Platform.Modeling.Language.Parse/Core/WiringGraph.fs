@@ -2,20 +2,17 @@ namespace AIGuiders.Platform.Modeling.Language.Parse.Core
 
 open System
 open System.Collections.Generic
+open AIGuiders.Platform.Modeling.Language.Parse.Syntax
 
-/// <summary>Unified document wiring IR (ADR-0091 / ADR-0092 / ADR-0141).</summary>
+/// <summary>Unified typed document wiring IR over <see cref="LanguageObjectRef"/> (ADR-0091 / ADR-0092 / ADR-0141).</summary>
 [<RequireQualifiedAccess>]
 type WiringNodeKind =
     | ModuleNode
-    | Filter
+    | BlockNode of kind: string
+    | Port
     | Slot
-    | Chrome
-    | Card
-    | Phase
-    | Page
-    | Nest
-    | Group
     | RowType
+    | Custom of kind: string
 
 [<RequireQualifiedAccess>]
 type WiringEdgeKind =
@@ -23,49 +20,56 @@ type WiringEdgeKind =
     | Route
     | Event
     | TypeBind
+    | Reference
 
 type WiringNode =
-    { Id: string
+    { Ref: LanguageObjectRef
       Kind: WiringNodeKind
-      Scope: string option }
+      Scope: LanguageObjectRef option }
 
 type WiringEdge =
-    { From: string
-      FromPort: string option
-      To: string
-      ToPort: string option
+    { From: LanguageObjectRef
+      FromPort: DotSyntax option
+      To: LanguageObjectRef
+      ToPort: DotSyntax option
       Kind: WiringEdgeKind
-      Scope: string option }
+      Scope: LanguageObjectRef option }
 
 type WiringGraph =
-    { Nodes: IReadOnlyDictionary<string, WiringNode>
+    { Nodes: IReadOnlyDictionary<LanguageObjectRef, WiringNode>
       Edges: WiringEdge[]
-      RowTypes: IReadOnlyDictionary<string, RowTypeOrigin> }
+      RowTypes: IReadOnlyDictionary<LanguageObjectRef, RowTypeOrigin> }
+
+    member this.TryFindNode(refOrPath: LanguageObjectRef) : WiringNode option =
+        match this.Nodes.TryGetValue refOrPath with
+        | true, node -> Some node
+        | false, _ ->
+            this.Nodes.Values
+            |> Seq.tryFind (fun n ->
+                String.Equals(n.Ref.Path.Text, refOrPath.Path.Text, StringComparison.OrdinalIgnoreCase))
 
 module WiringGraph =
 
     let private emptyRowTypes =
-        Dictionary<string, RowTypeOrigin>(StringComparer.OrdinalIgnoreCase) :> IReadOnlyDictionary<_, _>
+        Dictionary<LanguageObjectRef, RowTypeOrigin>() :> IReadOnlyDictionary<_, _>
 
     let empty =
         { Nodes = Map.empty :> IReadOnlyDictionary<_, _>
           Edges = Array.empty
           RowTypes = emptyRowTypes }
 
-    let private nodeKey (node: WiringNode) = node.Id
-
     let mergeNodes (nodes: seq<WiringNode>) =
-        let map = Dictionary<string, WiringNode>(StringComparer.OrdinalIgnoreCase)
+        let map = Dictionary<LanguageObjectRef, WiringNode>()
         for node in nodes do
-            if String.IsNullOrWhiteSpace node.Id then
-                invalidArg "nodes" "Wiring node id is required."
-            map.[node.Id] <- node
+            if String.IsNullOrWhiteSpace node.Ref.Path.Text then
+                invalidArg "nodes" "Wiring node ref path is required."
+            map.[node.Ref] <- node
         map :> IReadOnlyDictionary<_, _>
 
     let createWithRowTypes
         (nodes: seq<WiringNode>)
         (edges: seq<WiringEdge>)
-        (rowTypes: IReadOnlyDictionary<string, RowTypeOrigin>)
+        (rowTypes: IReadOnlyDictionary<LanguageObjectRef, RowTypeOrigin>)
         =
         { Nodes = mergeNodes nodes
           Edges = edges |> Seq.toArray
@@ -75,41 +79,43 @@ module WiringGraph =
         createWithRowTypes nodes edges emptyRowTypes
 
     /// <summary>
-    /// Slice the <see cref="WiringGraph"/> to the <paramref name="maxHops"/>-hop neighborhood around <paramref name="focusId"/>.
-    /// Returns the full graph unchanged if <paramref name="focusId"/> is empty or not found.
+    /// Slice the <see cref="WiringGraph"/> to the <paramref name="maxHops"/>-hop neighborhood around <paramref name="focusRef"/>.
+    /// Returns the full graph unchanged if <paramref name="focusRef"/> is empty or not found.
     /// </summary>
-    let sliceNeighborhood (focusId: string) (maxHops: int) (graph: WiringGraph) : WiringGraph =
-        if String.IsNullOrWhiteSpace focusId then
+    let sliceNeighborhood (focusRef: LanguageObjectRef) (maxHops: int) (graph: WiringGraph) : WiringGraph =
+        if String.IsNullOrWhiteSpace focusRef.Path.Text then
             graph
         else
-            let needle = focusId.Trim()
             let centerOpt =
-                graph.Nodes.Keys
-                |> Seq.tryFind (fun k -> String.Equals(k, needle, StringComparison.OrdinalIgnoreCase))
-                |> Option.orElseWith (fun () ->
+                if graph.Nodes.ContainsKey focusRef then
+                    Some focusRef
+                else
                     graph.Nodes.Keys
-                    |> Seq.tryFind (fun k -> k.Contains(needle, StringComparison.OrdinalIgnoreCase)))
+                    |> Seq.tryFind (fun k -> String.Equals(k.Path.Text, focusRef.Path.Text, StringComparison.OrdinalIgnoreCase))
+                    |> Option.orElseWith (fun () ->
+                        graph.Nodes.Keys
+                        |> Seq.tryFind (fun k -> String.Equals(k.LeafName, focusRef.LeafName, StringComparison.OrdinalIgnoreCase)))
 
             match centerOpt with
             | None -> graph
             | Some center ->
-                let visited = HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                let visited = HashSet<LanguageObjectRef>()
                 visited.Add center |> ignore
                 let mutable frontier = [ center ]
 
                 for _ in 1 .. (max 1 maxHops) do
-                    let next = ResizeArray<string>()
+                    let next = ResizeArray<LanguageObjectRef>()
                     for cur in frontier do
                         for edge in graph.Edges do
-                            if String.Equals(edge.From, cur, StringComparison.OrdinalIgnoreCase) && visited.Add edge.To then
+                            if edge.From = cur && visited.Add edge.To then
                                 next.Add edge.To
-                            if String.Equals(edge.To, cur, StringComparison.OrdinalIgnoreCase) && visited.Add edge.From then
+                            if edge.To = cur && visited.Add edge.From then
                                 next.Add edge.From
                     frontier <- List.ofSeq next
 
                 let nodes =
                     graph.Nodes.Values
-                    |> Seq.filter (fun n -> visited.Contains n.Id)
+                    |> Seq.filter (fun n -> visited.Contains n.Ref)
 
                 let edges =
                     graph.Edges

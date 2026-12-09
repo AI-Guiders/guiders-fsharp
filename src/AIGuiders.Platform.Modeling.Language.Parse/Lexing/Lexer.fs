@@ -339,3 +339,88 @@ module Lexer =
     let tokenizeDefault (text: string) : IReadOnlyList<Token> =
         tokenize (LanguageAlphabet.empty "default") text
 
+    /// Tokenize only up to the end of the unit header (`module <kind> <id>` + contiguous `namespace`/`import`/`from` lines),
+    /// never scanning the unit body.
+    let tokenizeHeader (alphabet: LanguageAlphabet) (input: string) : Token list list =
+        let text = if isNull input then "" else input
+        let lines = ResizeArray<Token list>()
+        let current = ResizeArray<Token>()
+        let mutable i = 0
+        let mutable atLineStart = true
+        let mutable seenModule = false
+        let mutable stop = false
+
+        let eqCI a b = String.Equals(a, b, StringComparison.OrdinalIgnoreCase)
+        let isHeaderKw w = eqCI w "namespace" || eqCI w "import" || eqCI w "from"
+
+        let flushLine () =
+            if current.Count > 0 then
+                let line = List.ofSeq current
+                current.Clear()
+                match line with
+                | first :: _ when not seenModule ->
+                    lines.Add line
+                    if first.Kind = TokenKind.Ident && eqCI first.Value "module" then
+                        seenModule <- true
+                | first :: _ when first.Kind = TokenKind.Ident && isHeaderKw first.Value ->
+                    lines.Add line
+                | _ ->
+                    stop <- true
+
+        while i < text.Length && not stop do
+            if Char.IsWhiteSpace text.[i] then
+                if text.[i] = '\r' || text.[i] = '\n' then
+                    flushLine ()
+                    i <- i + 1
+                    if i < text.Length && text.[i] = '\n' && text.[i - 1] = '\r' then i <- i + 1
+                    atLineStart <- true
+                else
+                    i <- i + 1
+            elif text.[i] = '/' then
+                let mutable ii = i
+                let mutable als = atLineStart
+                match tryReadBlockComment text &ii &als with
+                | Some _ ->
+                    i <- ii
+                    atLineStart <- als
+                | None ->
+                    match tryReadLineComment text &ii atLineStart with
+                    | Some _ -> i <- ii
+                    | None ->
+                        current.Add(readComposedOperator text &i i OperatorAtom.Slash)
+                        atLineStart <- false
+            else
+                let start = i
+                match tryMatchPrefixLiteral alphabet text start with
+                | Some(LiteralScanResult.Matched(kind, value, nextIdx)) ->
+                    current.Add({ Kind = TokenKind.DomainLiteral kind; Value = value; Start = start; Length = nextIdx - start })
+                    i <- nextIdx
+                    atLineStart <- false
+                | Some(LiteralScanResult.Error(msg, offset)) ->
+                    raise (LanguageUnexpectedTokenException(msg, offset))
+                | None ->
+                    match text.[i] with
+                    | '"' ->
+                        let tok =
+                            if i + 2 < text.Length && text.[i + 1] = '"' && text.[i + 2] = '"' then readMultilineString text &i start
+                            else readString text &i start
+                        current.Add tok
+                        atLineStart <- false
+                    | c ->
+                        match OperatorAtom.tryOfChar c with
+                        | Some atom ->
+                            current.Add(readComposedOperator text &i start atom)
+                            atLineStart <- false
+                        | None when isIdentStart c ->
+                            i <- i + 1
+                            while i < text.Length && isIdentPart text.[i] do i <- i + 1
+                            let identVal = text.[start..i - 1]
+                            current.Add({ Kind = TokenKind.Ident; Value = identVal; Start = start; Length = i - start })
+                            atLineStart <- false
+                        | None ->
+                            stop <- true
+
+        if not stop then
+            flushLine ()
+        List.ofSeq lines
+

@@ -4,6 +4,7 @@ open System
 open System.Collections.Generic
 open AIGuiders.Platform.Modeling.Language.Parse
 open AIGuiders.Platform.Modeling.Language.Parse.Core
+open AIGuiders.Platform.Modeling.Language.Parse.DataFlow
 open AIGuiders.Platform.Modeling.Language.Parse.Lexing
 open AIGuiders.Platform.Modeling.Language.Parse.Syntax
 open AIGuiders.Platform.Modeling.Language.Parse.Types
@@ -26,6 +27,10 @@ type UnitPluginDescriptor =
     { KindKeyword: string
       Role: UnitCompileRole
       Project: UnitProjectionContext -> obj }
+
+type BlockValidatorDescriptor =
+    { BlockKeyword: string
+      Validate: BlockDeclarationSyntax -> unit }
 
 type RegistryDocument =
     { Id: string
@@ -61,7 +66,7 @@ module RegistryProjector =
           Rows = Array.ofList dataRows }
 
 type TextBinding =
-    { Target: string
+    { Target: LanguageObjectRef
       Label: string }
 
 type TextsDocument =
@@ -72,7 +77,7 @@ type TextsDocument =
 
 module TextsProjector =
 
-    let private entryDeclaration (addBinding: TextBinding -> unit) : Construct.Declaration<TextBinding> =
+    let private entryDeclaration (alphabet: LanguageAlphabet) (addBinding: TextBinding -> unit) : Construct.Declaration<TextBinding> =
         let cellsToBinding (m: Map<string, string>) : TextBinding =
             let rawTarget =
                 Construct.tryCell m "target"
@@ -90,7 +95,7 @@ module TextsProjector =
                 |> Option.map Construct.unquote
                 |> Option.defaultValue ""
 
-            { Target = rawTarget
+            { Target = LanguageObjectRef.parseWith alphabet rawTarget
               Label = label }
 
         { Name = "texts"
@@ -98,11 +103,11 @@ module TextsProjector =
           CellsToRow = cellsToBinding
           ConstructRow = addBinding }
 
-    let projectEnvelope (env: UnitGrammar.UnitEnvelope) : TextsDocument =
+    let projectEnvelopeWith (alphabet: LanguageAlphabet) (env: UnitGrammar.UnitEnvelope) : TextsDocument =
         let bindings = ResizeArray<TextBinding>()
         let mutable language: string option = None
 
-        Construct.projectAst (entryDeclaration bindings.Add) None "target" env.Body
+        Construct.projectAst (entryDeclaration alphabet bindings.Add) None "target" env.Body
 
         for p in env.View.Properties do
             let k = p.Key.Trim()
@@ -110,22 +115,30 @@ module TextsProjector =
             if String.Equals(k, "language", StringComparison.OrdinalIgnoreCase)
                || String.Equals(k, "culture", StringComparison.OrdinalIgnoreCase) then
                 language <- Some v
-            elif not p.KeyPath.IsQualified then
-                bindings.Add { Target = p.Key; Label = v }
+            else
+                bindings.Add { Target = LanguageObjectRef.ofDotSyntaxWith alphabet p.KeyPath; Label = v }
 
         { Id = env.Id
           Namespace = env.Namespace
           Language = language
           Bindings = bindings.ToArray() }
 
-/// <summary>Per-language registry of unit projector plugins parameterized by Sigma.</summary>
-type UnitProjectorRegistry(descriptors: UnitPluginDescriptor seq) =
+    let projectEnvelope (env: UnitGrammar.UnitEnvelope) : TextsDocument =
+        projectEnvelopeWith (LanguageAlphabet.empty "texts") env
+
+/// <summary>Per-language registry of unit projector plugins and block validators parameterized by Sigma.</summary>
+type UnitProjectorRegistry(descriptors: UnitPluginDescriptor seq, blockValidators: BlockValidatorDescriptor seq) =
 
     let map = Dictionary<string, UnitPluginDescriptor>(StringComparer.OrdinalIgnoreCase)
+    let validators = Dictionary<string, BlockValidatorDescriptor>(StringComparer.OrdinalIgnoreCase)
 
     do
         for d in descriptors do
             map.[d.KindKeyword.Trim()] <- d
+        for v in blockValidators do
+            validators.[v.BlockKeyword.Trim()] <- v
+
+    new(descriptors: UnitPluginDescriptor seq) = UnitProjectorRegistry(descriptors, [])
 
     member _.TryResolve(kindKeyword: string) : UnitPluginDescriptor option =
         if String.IsNullOrWhiteSpace kindKeyword then
@@ -135,30 +148,48 @@ type UnitProjectorRegistry(descriptors: UnitPluginDescriptor seq) =
             | true, d -> Some d
             | false, _ -> None
 
+    member _.TryResolveBlockValidator(blockKeyword: string) : BlockValidatorDescriptor option =
+        if String.IsNullOrWhiteSpace blockKeyword then
+            None
+        else
+            match validators.TryGetValue(blockKeyword.Trim()) with
+            | true, v -> Some v
+            | false, _ -> None
+
     member _.RegisteredKinds() : string list =
         map.Keys |> Seq.sort |> Seq.toList
 
     member _.WithPlugin(descriptor: UnitPluginDescriptor) : UnitProjectorRegistry =
         let next = ResizeArray<UnitPluginDescriptor>(map.Values)
         next.Add descriptor
-        UnitProjectorRegistry(next)
+        UnitProjectorRegistry(next, validators.Values)
+
+    member _.WithBlockValidator(validator: BlockValidatorDescriptor) : UnitProjectorRegistry =
+        let next = ResizeArray<BlockValidatorDescriptor>(validators.Values)
+        next.Add validator
+        UnitProjectorRegistry(map.Values, next)
 
 module UnitProjectorRegistry =
 
-    let empty = UnitProjectorRegistry([])
+    let empty = UnitProjectorRegistry([], [])
 
     let core : UnitProjectorRegistry =
-        UnitProjectorRegistry
+        UnitProjectorRegistry(
             [ { KindKeyword = "registry"
                 Role = UnitCompileRole.Declaration
                 Project = fun ctx -> box (RegistryProjector.projectEnvelope ctx.Envelope) }
               { KindKeyword = "texts"
                 Role = UnitCompileRole.Declaration
-                Project = fun ctx -> box (TextsProjector.projectEnvelope ctx.Envelope) }
+                Project = fun ctx -> box (TextsProjector.projectEnvelopeWith ctx.Alphabet ctx.Envelope) }
               { KindKeyword = "types"
                 Role = UnitCompileRole.Declaration
                 Project = fun ctx ->
-                    box (TypeProjector.projectTypesFromAst ctx.Alphabet (SurfaceAstNode.ModuleDeclaration ctx.Envelope.ModuleNode)) } ]
+                    box (TypeProjector.projectTypesFromAst ctx.Alphabet (SurfaceAstNode.ModuleDeclaration ctx.Envelope.ModuleNode)) }
+              { KindKeyword = "flow"
+                Role = UnitCompileRole.Consumer
+                Project = fun ctx -> box (FlowGraphProjector.projectEnvelope ctx.Envelope) } ],
+            [ { BlockKeyword = "ports"
+                Validate = fun blk -> FlowGraphProjector.validatePortsBlock blk |> ignore } ])
 
 module UnitProjector =
 
@@ -178,15 +209,14 @@ module UnitProjector =
             raise (LanguageUnitHeaderException("Unit requires 'module <kind> <id>'."))
         | Some env ->
             match registry.TryResolve env.Kind with
-            | Some descriptor ->
-                let payload =
-                    descriptor.Project
-                        { Alphabet = alphabet
-                          Path = ""
-                          Text = text
-                          Envelope = env
-                          ProjectRoot = projectRoot
-                          ResolvedImports = [||] }
-                env.Kind, env.Id, payload
             | None ->
-                raise (LanguageUnitHeaderException($"Unknown module kind '{env.Kind}'.", env.ModuleNode.Span.Start))
+                raise (LanguageUnitHeaderException($"No unit projector registered for 'module {env.Kind}'.", env.ModuleNode.Span.Start))
+            | Some plugin ->
+                let ctx =
+                    { Alphabet = alphabet
+                      Path = "<memory>"
+                      Text = text
+                      Envelope = env
+                      ProjectRoot = projectRoot
+                      ResolvedImports = [||] }
+                env.Kind, env.Id, plugin.Project ctx

@@ -18,6 +18,7 @@
     <ProjectReference Include="..\AIGuiders.Platform.Modeling.Paths\AIGuiders.Platform.Modeling.Paths.fsproj" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="Lexing\PipeTable.fs" />
     <Compile Include="Core\Diagnostics.fs" />
     <Compile Include="Core\LanguageRules.fs" />
     <Compile Include="Core\ParseErrors.fs" />
@@ -26,8 +27,8 @@
     <Compile Include="Core\CoreStdlib.fs" />
     <Compile Include="Core\LanguageWorkspaceSource.fs" />
     <Compile Include="Core\TypeSystem.fs" />
+    <Compile Include="Core\TypeInvariantLaws.fs" />
     <Compile Include="Core\TypeCatalog.fs" />
-    <Compile Include="Core\WiringGraph.fs" />
     <Compile Include="Core\DataFlowGraph.fs" />
     <Compile Include="Lexing\TokenKind.fs" />
     <Compile Include="Lexing\Token.fs" />
@@ -43,6 +44,8 @@
     <Compile Include="Syntax\SyntaxToken.fs" />
     <Compile Include="Syntax\SyntaxTokenClassifier.fs" />
     <Compile Include="Syntax\DotSyntax.fs" />
+    <Compile Include="Syntax\LanguageObjectRef.fs" />
+    <Compile Include="Core\WiringGraph.fs" />
     <Compile Include="Syntax\SurfaceValueSyntax.fs" />
     <Compile Include="Syntax\SurfaceAstNodes.fs" />
     <Compile Include="Syntax\SurfaceAst.fs" />
@@ -61,7 +64,6 @@
     <Compile Include="Syntax\SyntaxTreeParser.fs" />
     <Compile Include="Syntax\SyntaxTree.fs" />
     <Compile Include="Syntax\SyntaxClassifier.fs" />
-    <Compile Include="Syntax\AstPrinter.fs" />
     <Compile Include="Table\TableLiteral.fs" />
     <Compile Include="BlockSyntax.fs" />
     <Compile Include="Alias\AliasBlockParser.fs" />
@@ -74,15 +76,18 @@
     <Compile Include="UnitGrammar.fs" />
     <Compile Include="ParserUtilities.fs" />
     <Compile Include="Types\TypeProjector.fs" />
+    <Compile Include="Syntax\AstPrinter.fs" />
     <Compile Include="DataFlow\FlowPortsParser.fs" />
     <Compile Include="DataFlow\FlowLinkParser.fs" />
     <Compile Include="DataFlow\FlowLinkBlockParser.fs" />
+    <Compile Include="DataFlow\FlowGraphProjector.fs" />
     <Compile Include="Document\UnitSource.fs" />
     <Compile Include="Project\LanguageProjectConfig.fs" />
     <Compile Include="Document\UnitIndex.fs" />
     <Compile Include="Document\ModuleImportGuard.fs" />
     <Compile Include="Document\ModuleImportResolver.fs" />
     <Compile Include="Document\UnitProjector.fs" />
+    <Compile Include="Document\WiringGraphBuilder.fs" />
     <Compile Include="Document\LanguageCompiler.fs" />
     <Compile Include="Syntax\GrammarGraph.fs" />
     <Compile Include="LanguageServerBridge.fs" />

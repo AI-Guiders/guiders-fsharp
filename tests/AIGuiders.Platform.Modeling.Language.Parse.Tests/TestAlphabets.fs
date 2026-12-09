@@ -32,9 +32,10 @@ module TestAlphabets =
         { LanguageAlphabet.empty "mini-dash" with
             UnitFileExtensions = [ ".ds" ]
             ProjectFileExtensions = [ ".dsproj" ]
+            EntryKeywords = [ "host" ]
             ModuleKeywords = set [ "dashboard"; "section"; "flow"; "types"; "layout"; "template"; "registry"; "texts"; "project" ]
             HeaderOnlyModuleKeywords = set [ "section" ]
-            NamedBlockKeywords = set [ "card"; "diagram"; "source"; "type"; "page" ]
+            NamedBlockKeywords = set [ "card"; "diagram"; "source"; "transformer"; "type"; "page" ]
             AnonymousBlockKeywords = set [ "filters"; "layout"; "ports"; "grid"; "chrome"; "click"; "report" ]
             ControlKeywords = set [ "show"; "use"; "title"; "color"; "range"; "when" ]
             CompositeBlockHeaders =
@@ -64,6 +65,7 @@ module TestAlphabets =
         { LanguageAlphabet.empty "mini-gdl" with
             UnitFileExtensions = [ ".gdl" ]
             ProjectFileExtensions = [ ".gdlproj" ]
+            EntryKeywords = [ "deck" ]
             ModuleKeywords = set [ "deck"; "catalog"; "topology"; "types"; "registry"; "project" ]
             NamedBlockKeywords = set [ "slot"; "route"; "lane"; "type" ]
             AnonymousBlockKeywords = set [ "bindings"; "commands"; "rules"; "ports" ]

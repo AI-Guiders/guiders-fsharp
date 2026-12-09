@@ -1,6 +1,8 @@
 namespace AIGuiders.Platform.Modeling.Language.Parse.Core
 
 open System
+open System.Collections.Generic
+open AIGuiders.Platform.Modeling.Paths
 
 /// <summary>Port for unit and project file discovery/reads — Execution binds a physical adapter; Modeling never calls File.* or Directory.* directly.</summary>
 type ILanguageWorkspaceSource =
@@ -11,24 +13,25 @@ type ILanguageWorkspaceSource =
 
 module LanguageWorkspaceSource =
 
-    type private UnboundSource() =
-        interface ILanguageWorkspaceSource with
+    let private emptySource =
+        { new ILanguageWorkspaceSource with
             member _.FileExists _ = false
             member _.DirectoryExists _ = false
             member _.TryReadText _ = None
-            member _.EnumerateFiles(_, _, _) = [||]
+            member _.EnumerateFiles(_, _, _) = [||] }
 
-    let mutable private boundSource: ILanguageWorkspaceSource option = None
+    let empty : ILanguageWorkspaceSource = emptySource
 
-    let active () : ILanguageWorkspaceSource =
-        match boundSource with
-        | Some source -> source
-        | None -> UnboundSource() :> ILanguageWorkspaceSource
+    let inMemory (units: (string * string) seq) : ILanguageWorkspaceSource =
+        let map = Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        for path, text in units do
+            map.[(LogicalPath.Create path).Value] <- text
 
-    let bind (source: ILanguageWorkspaceSource) =
-        if isNull (box source) then
-            invalidArg "source" "Workspace source cannot be null."
-        boundSource <- Some source
-
-    let clear () =
-        boundSource <- None
+        { new ILanguageWorkspaceSource with
+            member _.FileExists path = map.ContainsKey((LogicalPath.Create path).Value)
+            member _.DirectoryExists _ = false
+            member _.TryReadText path =
+                match map.TryGetValue((LogicalPath.Create path).Value) with
+                | true, text -> Some text
+                | false, _ -> None
+            member _.EnumerateFiles(_, _, _) = [||] }

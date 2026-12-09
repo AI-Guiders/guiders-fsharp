@@ -22,6 +22,7 @@
     <Compile Include="Wave2Tests.fs" />
     <Compile Include="Wave3Properties.fs" />
     <Compile Include="Wave3Tests.fs" />
+    <Compile Include="TextBoundaryInvariantTests.fs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\AIGuiders.Platform.Modeling.Language.Parse\AIGuiders.Platform.Modeling.Language.Parse.fsproj" />

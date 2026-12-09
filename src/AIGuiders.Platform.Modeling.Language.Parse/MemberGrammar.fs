@@ -107,7 +107,7 @@ module MemberGrammar =
         BlockSyntax.expectBlockEnd reader endKind None
         values
 
-    /// `ident = ident` map (commands, tooltip variables).
+    /// `ident = ident` map.
     let parseIdentMapBlock (reader: TokenReader) endKind blockName =
         parseStringMapBlock reader endKind blockName (fun r -> r.ReadIdent())
 

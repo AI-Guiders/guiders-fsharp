@@ -2,6 +2,7 @@ namespace AIGuiders.Platform.Modeling.Language.Parse.Core
 
 open System
 open System.Collections.Generic
+open AIGuiders.Platform.Modeling.Language.Parse.Lexing
 
 /// <summary>Nominal UDT registry with structural equality and recursive flattening.</summary>
 type TypeCatalog =
@@ -154,13 +155,16 @@ module TypeCatalog =
             with :? LanguageParseException as ex ->
                 errors.Add($"{typeName}: {ex.Message}")
 
+        for lawError in TypeInvariantLaws.validate catalog.Definitions do
+            errors.Add(lawError)
+
         if errors.Count = 0 then Result.Ok() else Result.Error(errors |> Seq.toList)
 
     let tryResolveFieldPath (catalog: TypeCatalog) (rowTypeName: string) (path: string) =
         if String.IsNullOrWhiteSpace path then
             None
         else
-            let segments = path.Split('.', StringSplitOptions.RemoveEmptyEntries)
+            let segments = PipeTable.splitDotSegments path
 
             let rec walk (currentType: string) (index: int) =
                 if index >= segments.Length then

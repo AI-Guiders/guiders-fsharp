@@ -1,7 +1,6 @@
 namespace AIGuiders.Platform.Modeling.Language.Parse
 
 open System
-open System.IO
 open AIGuiders.Platform.Modeling.Language.Parse.Core
 open AIGuiders.Platform.Modeling.Language.Parse.Lexing
 open AIGuiders.Platform.Modeling.Language.Parse.Syntax
@@ -207,17 +206,3 @@ module UnitGrammar =
 
     let parseUnit (alphabet: LanguageAlphabet) (expectedKind: string) (project: UnitEnvelope -> 'T) (text: string) : 'T =
         parseUnitWithGrammars (Wave2LineGrammars.standard alphabet.ControlKeywords) alphabet expectedKind project text
-
-    let parseUnitFileWithSource
-        (source: ILanguageWorkspaceSource)
-        (alphabet: LanguageAlphabet)
-        (expectedKind: string)
-        (project: UnitEnvelope -> 'T)
-        (path: string)
-        : 'T =
-        match source.TryReadText path with
-        | None -> raise (FileNotFoundException($"{expectedKind} file not found.", path))
-        | Some text -> parseUnit alphabet expectedKind project text
-
-    let parseUnitFile (alphabet: LanguageAlphabet) (expectedKind: string) (project: UnitEnvelope -> 'T) (path: string) : 'T =
-        parseUnitFileWithSource (LanguageWorkspaceSource.active ()) alphabet expectedKind project path

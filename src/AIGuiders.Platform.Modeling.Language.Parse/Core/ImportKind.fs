@@ -1,6 +1,7 @@
 namespace AIGuiders.Platform.Modeling.Language.Parse.Core
 
 open System
+open AIGuiders.Platform.Modeling.Language.Parse.Lexing
 
 [<RequireQualifiedAccess>]
 type UnitManifestRole =
@@ -33,31 +34,19 @@ module UnitManifest =
         | _ -> UnitManifestRole.Consumer
 
     let ofPipeTable (tableText: string) : UnitManifest =
-        if String.IsNullOrWhiteSpace tableText then
-            empty
-        else
-            let lines =
-                tableText.Split([| '\r'; '\n' |], StringSplitOptions.RemoveEmptyEntries)
-                |> Array.map (fun l -> l.Trim())
-                |> Array.filter (fun l -> l.StartsWith('|'))
-
-            if lines.Length <= 1 then
-                empty
-            else
-                let entries =
-                    lines.[1..]
-                    |> Array.choose (fun line ->
-                        let cells = line.Split('|', StringSplitOptions.RemoveEmptyEntries ||| StringSplitOptions.TrimEntries)
-                        if cells.Length >= 3 && not (cells.[0] |> Seq.forall (fun c -> c = '-')) then
-                            let unitKw = cells.[0].Trim()
-                            let impKw = if cells.[1] = "-" || String.IsNullOrWhiteSpace cells.[1] then None else Some(cells.[1].Trim())
-                            Some
-                                { UnitKeyword = unitKw
-                                  ImportKeyword = impKw
-                                  Role = parseRole cells.[2] }
-                        else
-                            None)
-                { Entries = entries }
+        let entries =
+            PipeTable.parseRows tableText
+            |> Array.choose (fun cells ->
+                if cells.Length >= 3 then
+                    let unitKw = cells.[0].Trim()
+                    let impKw = if cells.[1] = "-" || String.IsNullOrWhiteSpace cells.[1] then None else Some(cells.[1].Trim())
+                    Some
+                        { UnitKeyword = unitKw
+                          ImportKeyword = impKw
+                          Role = parseRole cells.[2] }
+                else
+                    None)
+        { Entries = entries }
 
     let definitions (manifest: UnitManifest) : ImportKindDefinition[] =
         manifest.Entries

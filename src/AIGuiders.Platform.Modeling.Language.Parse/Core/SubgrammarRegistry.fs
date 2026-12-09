@@ -1,6 +1,7 @@
 namespace AIGuiders.Platform.Modeling.Language.Parse.Core
 
 open System
+open AIGuiders.Platform.Modeling.Language.Parse.Lexing
 
 [<RequireQualifiedAccess>]
 type OperatorManifestKind =
@@ -74,36 +75,9 @@ module SubgrammarRegistry =
         { Operators = [||]
           Subgrammars = [||] }
 
-    let private readPipeRows (tableText: string) : string[][] =
-        if String.IsNullOrWhiteSpace tableText then
-            [||]
-        else
-            let lines =
-                tableText.Split([| '\r'; '\n' |], StringSplitOptions.RemoveEmptyEntries)
-                |> Array.map (fun l -> l.Trim())
-                |> Array.filter (fun l -> l.StartsWith('|'))
-            if lines.Length <= 1 then
-                [||]
-            else
-                lines.[1..]
-                |> Array.choose (fun line ->
-                    let cells =
-                        line.Replace("\\|", "\u001F")
-                            .Split('|', StringSplitOptions.RemoveEmptyEntries ||| StringSplitOptions.TrimEntries)
-                        |> Array.map (fun c -> c.Replace("\u001F", "|"))
-                    if cells.Length > 0 && not (cells.[0] |> Seq.forall (fun ch -> ch = '-' || ch = ':')) then
-                        Some cells
-                    else
-                        None)
-
-    let private splitCsv (raw: string) : string[] =
-        if String.IsNullOrWhiteSpace raw then [||]
-        else
-            raw.Split(',', StringSplitOptions.RemoveEmptyEntries ||| StringSplitOptions.TrimEntries)
-
     let ofTables (operatorsTable: string) (subgrammarsTable: string) : SubgrammarManifest =
         let operators =
-            readPipeRows operatorsTable
+            PipeTable.parseRows operatorsTable
             |> Array.choose (fun cells ->
                 if cells.Length >= 5 then
                     Some
@@ -111,19 +85,19 @@ module SubgrammarRegistry =
                           Syntax = cells.[1]
                           Composition = cells.[2]
                           Kind = OperatorManifestKind.parse cells.[3]
-                          Scopes = splitCsv cells.[4] }
+                          Scopes = PipeTable.splitCsv cells.[4] }
                 else
                     None)
 
         let subgrammars =
-            readPipeRows subgrammarsTable
+            PipeTable.parseRows subgrammarsTable
             |> Array.choose (fun cells ->
                 if cells.Length >= 5 then
                     Some
                         { Id = cells.[0]
                           Kind = SubgrammarManifestKind.parse cells.[1]
-                          Operators = splitCsv cells.[2]
-                          Scopes = splitCsv cells.[3]
+                          Operators = PipeTable.splitCsv cells.[2]
+                          Scopes = PipeTable.splitCsv cells.[3]
                           AstNodeName = cells.[4] }
                 else
                     None)
