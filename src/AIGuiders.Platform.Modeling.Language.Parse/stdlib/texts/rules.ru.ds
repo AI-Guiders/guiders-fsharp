@@ -1,0 +1,28 @@
+module texts stdlib_rules_ru
+namespace Language.Stdlib.Texts
+
+language = "ru-RU"
+
+| target                                    | label                                                                |
+| rule.ExtraEndBlock                        | лишний закрывающий блок end                                          |
+| rule.MismatchedEndKeyword                 | ключевое слово end не совпадает с открывающим блоком                 |
+| rule.MismatchedEndIdentifier              | идентификатор в end не совпадает с открывающим блоком                |
+| rule.UnclosedBlock                        | блок не закрыт                                                       |
+| rule.EmptyOutlineSpan                     | узел дерева имеет пустой диапазон                                    |
+| rule.RoundTripOutlineChanged              | структура дерева изменилась после повторной сериализации             |
+| rule.ImportAfterCode                      | директива import должна располагаться в шапке модуля до кода         |
+| rule.ParseError                           | синтаксическая ошибка                                                |
+| rule.InvalidUnitHeader                    | некорректный заголовок модуля или дублирование namespace             |
+| rule.UnexpectedStatement                  | неожиданная инструкция или блок в контейнере                         |
+| rule.DuplicateDeclaration                 | повторное объявление идентификатора                                  |
+| rule.MissingRequiredMember                | отсутствует обязательный блок, свойство или ячейка таблицы           |
+| rule.UnknownPropertyOrColumn              | неизвестное имя свойства или колонки таблицы                         |
+| rule.InvalidValueLiteral                  | некорректный литерал значения или нарушение типа                     |
+| rule.MalformedTable                       | таблица должна содержать хотя бы одну строку данных после заголовка  |
+| rule.ScopeMismatch                        | несоответствие области видимости или роли потокового блока           |
+| rule.UnresolvedImportOrReference          | неразрешённый импорт или ссылка на символ                            |
+| rule.TypeMismatch                         | несовпадение типов между портами, полями или составными узлами       |
+| rule.UnclosedToken                        | незакрытая строка, сырой блок или блочный комментарий                |
+| rule.UnexpectedToken                      | неожиданный символ или некорректный лексический токен                |
+| rule.UnresolvedImportOrReference.row_type | Тип строки '{0}' не найден в каталоге типов.                         |
+| rule.UnresolvedImportOrReference.import   | Неразрешённый импорт '{0}' из пространства имён '{1}'.               |

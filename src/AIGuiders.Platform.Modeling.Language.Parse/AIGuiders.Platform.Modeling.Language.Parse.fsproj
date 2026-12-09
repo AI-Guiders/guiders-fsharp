@@ -7,8 +7,15 @@
     <PackageId>AIGuiders.Platform.Modeling.Language.Parse</PackageId>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="stdlib\**\*.ds">
+      <LogicalName>stdlib/$([System.String]::Copy('%(RecursiveDir)').Replace('\', '/'))%(Filename)%(Extension)</LogicalName>
+      <WithCulture>false</WithCulture>
+    </EmbeddedResource>
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\AIGuiders.Platform.Modeling.Core\AIGuiders.Platform.Modeling.Core.fsproj" />
     <ProjectReference Include="..\AIGuiders.Platform.Modeling.Language\AIGuiders.Platform.Modeling.Language.fsproj" />
+    <ProjectReference Include="..\AIGuiders.Platform.Modeling.Paths\AIGuiders.Platform.Modeling.Paths.fsproj" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Core\Diagnostics.fs" />
@@ -16,6 +23,8 @@
     <Compile Include="Core\ParseErrors.fs" />
     <Compile Include="Core\ImportKind.fs" />
     <Compile Include="Core\SubgrammarRegistry.fs" />
+    <Compile Include="Core\CoreStdlib.fs" />
+    <Compile Include="Core\LanguageWorkspaceSource.fs" />
     <Compile Include="Core\TypeSystem.fs" />
     <Compile Include="Core\TypeCatalog.fs" />
     <Compile Include="Core\WiringGraph.fs" />
@@ -68,5 +77,14 @@
     <Compile Include="DataFlow\FlowPortsParser.fs" />
     <Compile Include="DataFlow\FlowLinkParser.fs" />
     <Compile Include="DataFlow\FlowLinkBlockParser.fs" />
+    <Compile Include="Document\UnitSource.fs" />
+    <Compile Include="Project\LanguageProjectConfig.fs" />
+    <Compile Include="Document\UnitIndex.fs" />
+    <Compile Include="Document\ModuleImportGuard.fs" />
+    <Compile Include="Document\ModuleImportResolver.fs" />
+    <Compile Include="Document\UnitProjector.fs" />
+    <Compile Include="Document\LanguageCompiler.fs" />
+    <Compile Include="Syntax\GrammarGraph.fs" />
+    <Compile Include="LanguageServerBridge.fs" />
   </ItemGroup>
 </Project>

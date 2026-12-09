@@ -1,0 +1,9 @@
+module types cockpit_types
+namespace MiniGdl.Sample.Types
+import types from Language.Std
+
+type CommandEvent
+    Date Day
+    string CommandId
+    int Priority
+end type CommandEvent

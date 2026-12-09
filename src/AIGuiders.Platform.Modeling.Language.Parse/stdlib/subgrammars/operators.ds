@@ -1,0 +1,17 @@
+/// Declarative registry of core atomic, composite, and circumfix operators for L(Sigma).
+module registry operators
+namespace Language.Stdlib.Subgrammars
+
+| id         | syntax | composition         | kind      | scopes |
+| dot        | .      | Atom(Dot)           | atom      | *      |
+| dot_dot    | ..     | Dot + Dot           | composite | *      |
+| eq         | =      | Atom(Eq)            | atom      | *      |
+| colon      | :      | Atom(Colon)         | atom      | *      |
+| flow_arrow | ->     | Minus + Greater     | composite | *      |
+| long_arrow | -->    | Minus + FlowArrow   | composite | *      |
+| empty_cell | []     | LBracket + RBracket | composite | *      |
+| brackets   | [ … ]  | Circumfix([, ])     | circumfix | *      |
+| parens     | ( … )  | Circumfix((, ))     | circumfix | *      |
+| role_prefix| @      | Atom(At)            | atom      | *      |
+| pin_prefix | !      | Atom(Bang)          | atom      | *      |
+| alias_as   | as     | Atom(Word(as))      | atom      | *      |

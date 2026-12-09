@@ -1,0 +1,4 @@
+module project mini_gdl_app
+namespace MiniGdl.Sample
+
+files = [ "types.ds", "topology.ds" ]

@@ -1,0 +1,28 @@
+module texts stdlib_rules_en
+namespace Language.Stdlib.Texts
+
+language = "en-US"
+
+| target                                    | label                                                               |
+| rule.ExtraEndBlock                        | unexpected end block                                                |
+| rule.MismatchedEndKeyword                 | end block does not match its opener                                 |
+| rule.MismatchedEndIdentifier              | end block identifier does not match its opener                      |
+| rule.UnclosedBlock                        | block is not closed                                                 |
+| rule.EmptyOutlineSpan                     | outline node has an empty span                                      |
+| rule.RoundTripOutlineChanged              | outline changed after serialize round-trip                          |
+| rule.ImportAfterCode                      | import must come before code sections in the module header          |
+| rule.ParseError                           | syntax error                                                        |
+| rule.InvalidUnitHeader                    | invalid unit header or duplicate namespace directive                |
+| rule.UnexpectedStatement                  | unexpected statement or block in container                          |
+| rule.DuplicateDeclaration                 | duplicate declaration identifier                                    |
+| rule.MissingRequiredMember                | missing required block, property, or table cell                     |
+| rule.UnknownPropertyOrColumn              | unknown property key or table column                                |
+| rule.InvalidValueLiteral                  | invalid value literal or value type constraint violation            |
+| rule.MalformedTable                       | table requires at least one data row after header                   |
+| rule.ScopeMismatch                        | scope or flow-block role mismatch                                   |
+| rule.UnresolvedImportOrReference          | unresolved import or symbol reference                               |
+| rule.TypeMismatch                         | type mismatch across ports, fields, or composite nodes              |
+| rule.UnclosedToken                        | unclosed string, raw block, or block comment                        |
+| rule.UnexpectedToken                      | unexpected character or malformed lexical token                     |
+| rule.UnresolvedImportOrReference.row_type | Row type '{0}' is not defined in the catalog.                       |
+| rule.UnresolvedImportOrReference.import   | Unresolved import '{0}' from namespace '{1}'.                       |

@@ -1,0 +1,24 @@
+module registry rules
+namespace Language.Stdlib.Rules
+
+| checker                     | severity |
+| ExtraEndBlock               | error    |
+| MismatchedEndKeyword        | error    |
+| MismatchedEndIdentifier     | error    |
+| UnclosedBlock               | error    |
+| EmptyOutlineSpan            | error    |
+| RoundTripOutlineChanged     | error    |
+| ImportAfterCode             | error    |
+| ParseError                  | error    |
+| InvalidUnitHeader           | error    |
+| UnexpectedStatement         | error    |
+| DuplicateDeclaration        | error    |
+| MissingRequiredMember       | error    |
+| UnknownPropertyOrColumn     | error    |
+| InvalidValueLiteral         | error    |
+| MalformedTable              | error    |
+| ScopeMismatch               | error    |
+| UnresolvedImportOrReference | error    |
+| TypeMismatch                | error    |
+| UnclosedToken               | error    |
+| UnexpectedToken             | error    |

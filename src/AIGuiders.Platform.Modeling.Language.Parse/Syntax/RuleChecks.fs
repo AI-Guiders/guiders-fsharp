@@ -90,6 +90,7 @@ module RuleChecks =
                         if seenCode then
                             signal LanguageRule.ImportAfterCode "'import' belongs in the module header, before code sections." b.Span
                     | SurfaceAstNode.ImportDeclaration _
+                    | SurfaceAstNode.ClauseDeclaration { Kind = ClauseKind.NamespaceClause _ }
                     | SurfaceAstNode.BlankLine _ -> ()
                     | _ when SurfaceAst.isTrivia child -> ()
                     | _ -> seenCode <- true

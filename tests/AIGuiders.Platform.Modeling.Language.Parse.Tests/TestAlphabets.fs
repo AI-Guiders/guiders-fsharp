@@ -8,6 +8,20 @@ open AIGuiders.Platform.Modeling.Language.Parse.Lexing
 /// Two independent language alphabets Sigma loaded from `.ds` fixture manifests (GUIDERS-FSHARP-ADR-0012).
 module TestAlphabets =
 
+    let diskWorkspaceSource : ILanguageWorkspaceSource =
+        { new ILanguageWorkspaceSource with
+            member _.FileExists path = File.Exists path
+            member _.DirectoryExists path = Directory.Exists path
+            member _.TryReadText path =
+                if File.Exists path then Some(File.ReadAllText path) else None
+            member _.EnumerateFiles(directory, pattern, recursive) =
+                if Directory.Exists directory then
+                    let opt =
+                        if recursive then SearchOption.AllDirectories else SearchOption.TopDirectoryOnly
+                    Directory.EnumerateFiles(directory, pattern, opt) |> Seq.toArray
+                else
+                    [||] }
+
     let readFixture (relativePath: string) : string =
         let fullPath = Path.Combine(AppContext.BaseDirectory, "Fixtures", relativePath)
         if not (File.Exists fullPath) then
@@ -16,7 +30,7 @@ module TestAlphabets =
 
     let miniDash : LanguageAlphabet =
         { LanguageAlphabet.empty "mini-dash" with
-            ModuleKeywords = set [ "dashboard"; "section"; "flow"; "types"; "layout"; "template"; "registry"; "texts" ]
+            ModuleKeywords = set [ "dashboard"; "section"; "flow"; "types"; "layout"; "template"; "registry"; "texts"; "project" ]
             HeaderOnlyModuleKeywords = set [ "section" ]
             NamedBlockKeywords = set [ "card"; "diagram"; "source"; "type"; "page" ]
             AnonymousBlockKeywords = set [ "filters"; "layout"; "ports"; "grid"; "chrome"; "click"; "report" ]
@@ -46,7 +60,7 @@ module TestAlphabets =
 
     let miniGdl : LanguageAlphabet =
         { LanguageAlphabet.empty "mini-gdl" with
-            ModuleKeywords = set [ "deck"; "catalog"; "topology"; "types"; "registry" ]
+            ModuleKeywords = set [ "deck"; "catalog"; "topology"; "types"; "registry"; "project" ]
             NamedBlockKeywords = set [ "slot"; "route"; "lane"; "type" ]
             AnonymousBlockKeywords = set [ "bindings"; "commands"; "rules"; "ports" ]
             ControlKeywords = set [ "target"; "weight"; "gesture"; "priority" ]

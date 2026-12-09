@@ -1,0 +1,9 @@
+module types metrics
+namespace MiniDash.Sample.Metrics
+import types from Language.Std
+
+type MetricEvent
+    DateTime At
+    string EventName
+    decimal Value
+end type MetricEvent

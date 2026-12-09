@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Accepted (направление и поэтапный план волн 1–3; ветка `feat/lang-generalize`) |
+| **Status** | Accepted & Implemented (волны 1–3 выполнены на ветке `feat/lang-generalize`) |
 | **Date** | 2026-12-10 |
 | **Tags** | #guiders #fsharp #language #grammar #dashspec #generalization #formal-language #ast #pbt |
 | **Related** | [GUIDERS-FSHARP-ADR-0002](./GUIDERS-FSHARP-ADR-0002-model-guild-fsharp-ownership.md) · [GUIDERS-FSHARP-ADR-0009](./GUIDERS-FSHARP-ADR-0009-document-open-language-profile-routing.md) · [GUIDERS-FSHARP-ADR-0010](./GUIDERS-FSHARP-ADR-0010-property-based-testing-conformance.md) · `DashSpec.Modeling.Parse` (`d2836e95`) · `AIGuiders.Platform.Modeling.Language` |
@@ -60,9 +60,9 @@ $$\mathcal{L}(\Sigma) = \Sigma_{\text{keywords, modules, blocks, literals, schem
 
 | Волна | Состав | Критерий проверки |
 |---|---|---|
-| **Волна 1** | `LanguageAlphabet` ($\Sigma$) + `Lexing` + `Syntax` + `Formatting` + `AstPrinter` + `SubgrammarRegistry` | `dotnet test` с PBT-свойствами (`FsCheck` по ADR-0010: спаны, round-trip форматирования/печати, проверка на **двух независимых алфавитах** — мини-`DashSpec` и мини-`Arch`) |
-| **Волна 2** | `TableLiteral` + `Construct` + `PropertySchemas` + `Accessor/Member/Block/UnitGrammar` + `FlowPorts` / `FlowLinks` | Тесты парсинга таблиц, конструктов и потоковых рёбер `a [p] -> [q] b` над двумя алфавитами |
-| **Волна 3** | `UnitSource` + `UnitIndex` + `ModuleImportGuard/Resolver` + `UnitProjector` + `GrammarGraph` + мост к `Modeling.Language` | Многофайловые проекты с `import … from …` + `stdlib`, `expectedAt` комплишн и зелёный `dotnet test` всей солюшн |
+| **Волна 1** | `LanguageAlphabet` ($\Sigma$) + `Lexing` + `Syntax` + `Formatting` + `AstPrinter` + `SubgrammarRegistry` | Выполнено (`3a82d60`); `FsCheck` свойства по спанам, форматированию и изоляции $\Sigma$ |
+| **Волна 2** | `TableLiteral` + `Construct` + `PropertySchemas` + `Accessor/Member/Block/UnitGrammar` + `FlowPorts` / `FlowLinks` + `TypeProjector` + `RuleManifest`/`RuleTexts` | Выполнено (`50c72bd`); эквивалентность форм `Construct`, проекция типов/потоков и самоописание в `.ds` фикстурах |
+| **Волна 3** | `CoreStdlib` (`rules`, `texts`, `operators`, `types/time.ds`) + `ILanguageWorkspaceSource` порт + `LanguageProjectConfig` + `UnitSource/UnitIndex` + `ModuleImportGuard/Resolver` + `UnitProjector` + `LanguageCompiler` + `GrammarGraph` + `LanguageServerBridge` | Выполнено; многофайловые проекты с `import … from Language.Std` и `dotnet test AIGuiders.Platform.Modeling.slnx` (0 ошибок) |
 
 ---
 
