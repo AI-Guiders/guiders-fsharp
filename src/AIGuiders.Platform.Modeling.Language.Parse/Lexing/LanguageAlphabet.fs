@@ -102,6 +102,8 @@ module StandardLiteralClassifiers =
 /// <summary>Formal alphabet Sigma parameterizing L(Sigma) (GUIDERS-FSHARP-ADR-0012).</summary>
 type LanguageAlphabet =
     { Name: string
+      UnitFileExtensions: string list
+      ProjectFileExtensions: string list
       ModuleKeywords: Set<string>
       HeaderOnlyModuleKeywords: Set<string>
       NamedBlockKeywords: Set<string>
@@ -135,8 +137,17 @@ module LanguageAlphabet =
         |> Seq.map (fun (k, v) -> k.Trim().ToLowerInvariant(), ciSet v)
         |> Map.ofSeq
 
+    let private normalizeExtensions (exts: string list) : string list =
+        exts
+        |> List.map (fun s -> s.Trim().ToLowerInvariant())
+        |> List.filter (fun s -> s.Length > 0)
+        |> List.map (fun s -> if s.StartsWith('.') then s else "." + s)
+        |> List.distinct
+
     let empty (name: string) : LanguageAlphabet =
         { Name = name
+          UnitFileExtensions = []
+          ProjectFileExtensions = []
           ModuleKeywords = Set.empty
           HeaderOnlyModuleKeywords = Set.empty
           NamedBlockKeywords = Set.empty
@@ -163,6 +174,8 @@ module LanguageAlphabet =
             |> Array.map (fun e -> e.UnitKeyword)
             |> ciSet
         { alphabet with
+            UnitFileExtensions = normalizeExtensions alphabet.UnitFileExtensions
+            ProjectFileExtensions = normalizeExtensions alphabet.ProjectFileExtensions
             ModuleKeywords = Set.union (ciSet alphabet.ModuleKeywords) unitKws
             HeaderOnlyModuleKeywords = ciSet alphabet.HeaderOnlyModuleKeywords
             NamedBlockKeywords = ciSet alphabet.NamedBlockKeywords

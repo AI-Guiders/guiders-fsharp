@@ -10,14 +10,32 @@ open AIGuiders.Platform.Modeling.Language.Parse.Syntax
 
 type LanguageProjectOptions =
     { ProjectFilePatterns: string list
-      UnitFilePattern: string
+      UnitFilePatterns: string list
       EntryKeywords: string list }
 
 module LanguageProjectOptions =
 
+    let private toGlob (ext: string) =
+        let trimmed = ext.Trim().TrimStart('*')
+        if trimmed.StartsWith('.') then "*" + trimmed else "*." + trimmed
+
+    let fromAlphabet (alphabet: LanguageAlphabet) : LanguageProjectOptions =
+        let normalized = LanguageAlphabet.normalize alphabet
+        let projPatterns =
+            match normalized.ProjectFileExtensions with
+            | [] -> [ "*.langproj" ]
+            | exts -> exts |> List.map toGlob
+        let unitPatterns =
+            match normalized.UnitFileExtensions with
+            | [] -> [ "*.lang" ]
+            | exts -> exts |> List.map toGlob
+        { ProjectFilePatterns = projPatterns
+          UnitFilePatterns = unitPatterns
+          EntryKeywords = [ "host"; "entry"; "deck" ] }
+
     let defaultOptions : LanguageProjectOptions =
-        { ProjectFilePatterns = [ "*.dsproj"; "*.langproj" ]
-          UnitFilePattern = "*.ds"
+        { ProjectFilePatterns = [ "*.langproj" ]
+          UnitFilePatterns = [ "*.lang" ]
           EntryKeywords = [ "host"; "entry"; "deck" ] }
 
 /// <summary>Typed project configuration (<c>module project &lt;id&gt;</c>) shared by compiler and IDE bridge.</summary>

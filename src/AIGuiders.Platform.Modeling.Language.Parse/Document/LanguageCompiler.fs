@@ -42,7 +42,7 @@ module LanguageCompileOptions =
 
     let defaultFor (alphabet: LanguageAlphabet) : LanguageCompileOptions =
         { IncludeStdlib = true
-          ProjectOptions = LanguageProjectOptions.defaultOptions
+          ProjectOptions = LanguageProjectOptions.fromAlphabet alphabet
           Grammars = Wave2LineGrammars.standard alphabet.ControlKeywords }
 
 /// <summary>Unified compiler pipeline for L(Sigma) units and multi-file projects.</summary>
@@ -227,7 +227,7 @@ module LanguageCompiler =
         let stdlibTypeSources =
             if options.IncludeStdlib then
                 match CoreStdlib.timeTypesSource.Value with
-                | Some text -> [ "stdlib/types/time.ds", text ]
+                | Some text -> [ "stdlib/types/time.lang", text ]
                 | None -> []
             else
                 []
@@ -275,7 +275,7 @@ module LanguageCompiler =
         let stdlibTypeSources =
             if options.IncludeStdlib then
                 match CoreStdlib.timeTypesSource.Value with
-                | Some text -> [ "stdlib/types/time.ds", text ]
+                | Some text -> [ "stdlib/types/time.lang", text ]
                 | None -> []
             else
                 []
@@ -298,4 +298,8 @@ module LanguageCompiler =
         (text: string)
         : CompilationResult =
         let opts = { LanguageCompileOptions.defaultFor alphabet with IncludeStdlib = false }
-        compileInMemory alphabet registry opts [ ("<memory>.ds", text) ]
+        let ext =
+            match alphabet.UnitFileExtensions with
+            | first :: _ -> first
+            | [] -> ".lang"
+        compileInMemory alphabet registry opts [ ($"<memory>{ext}", text) ]

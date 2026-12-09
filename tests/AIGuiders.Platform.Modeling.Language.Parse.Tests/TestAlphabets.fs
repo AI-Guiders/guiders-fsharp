@@ -30,6 +30,8 @@ module TestAlphabets =
 
     let miniDash : LanguageAlphabet =
         { LanguageAlphabet.empty "mini-dash" with
+            UnitFileExtensions = [ ".ds" ]
+            ProjectFileExtensions = [ ".dsproj" ]
             ModuleKeywords = set [ "dashboard"; "section"; "flow"; "types"; "layout"; "template"; "registry"; "texts"; "project" ]
             HeaderOnlyModuleKeywords = set [ "section" ]
             NamedBlockKeywords = set [ "card"; "diagram"; "source"; "type"; "page" ]
@@ -60,6 +62,8 @@ module TestAlphabets =
 
     let miniGdl : LanguageAlphabet =
         { LanguageAlphabet.empty "mini-gdl" with
+            UnitFileExtensions = [ ".gdl" ]
+            ProjectFileExtensions = [ ".gdlproj" ]
             ModuleKeywords = set [ "deck"; "catalog"; "topology"; "types"; "registry"; "project" ]
             NamedBlockKeywords = set [ "slot"; "route"; "lane"; "type" ]
             AnonymousBlockKeywords = set [ "bindings"; "commands"; "rules"; "ports" ]
@@ -75,5 +79,5 @@ module TestAlphabets =
             LiteralKindsAsNumberSyntax = Set.empty
             LiteralKindsAsStringSyntax = Set.empty
             Subgrammars = SubgrammarRegistry.empty
-            Units = UnitManifest.ofPipeTable (readFixture "mini-gdl/units.ds") }
+            Units = UnitManifest.ofPipeTable (readFixture "mini-gdl/units.gdl") }
         |> LanguageAlphabet.normalize

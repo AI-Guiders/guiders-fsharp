@@ -74,9 +74,11 @@ type UnitIndex(entries: IReadOnlyList<UnitIndexEntry>) =
 
 module UnitIndex =
 
-    let private enumerateUnitFiles (source: ILanguageWorkspaceSource) (pattern: string) (directory: string) =
+    let private enumerateUnitFiles (source: ILanguageWorkspaceSource) (patterns: string list) (directory: string) =
         if source.DirectoryExists directory then
-            source.EnumerateFiles(directory, pattern, true)
+            patterns
+            |> Seq.collect (fun pat -> source.EnumerateFiles(directory, pat, true))
+            |> Seq.distinct
             |> Seq.toList
         else
             []
@@ -91,9 +93,9 @@ module UnitIndex =
         | Some cfg when cfg.Files.Count > 0 -> LanguageProjectMembership.expandWithSource source cfg |> List.ofSeq
         | Some cfg ->
             cfg.SourceRoots
-            |> Seq.collect (fun root -> enumerateUnitFiles source options.UnitFilePattern (Path.GetFullPath(Path.Combine(cfg.ProjectRoot, root))))
+            |> Seq.collect (fun root -> enumerateUnitFiles source options.UnitFilePatterns (Path.GetFullPath(Path.Combine(cfg.ProjectRoot, root))))
             |> Seq.toList
-        | None -> enumerateUnitFiles source options.UnitFilePattern (Path.GetFullPath projectDirectory)
+        | None -> enumerateUnitFiles source options.UnitFilePatterns (Path.GetFullPath projectDirectory)
 
     let corpusFilesWithSource
         (source: ILanguageWorkspaceSource)

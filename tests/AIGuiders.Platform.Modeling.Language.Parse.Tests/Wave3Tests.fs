@@ -17,11 +17,11 @@ module Wave3Tests =
     [<Fact>]
     let ``Embedded CoreStdlib ships rules, localized texts, operators, and time types without diagnostics`` () =
         let paths = CoreStdlib.listResourcePaths ()
-        Assert.Contains("stdlib/rules/rules.ds", paths)
-        Assert.Contains("stdlib/texts/rules.en.ds", paths)
-        Assert.Contains("stdlib/texts/rules.ru.ds", paths)
-        Assert.Contains("stdlib/subgrammars/operators.ds", paths)
-        Assert.Contains("stdlib/types/time.ds", paths)
+        Assert.Contains("stdlib/rules/rules.lang", paths)
+        Assert.Contains("stdlib/texts/rules.en.lang", paths)
+        Assert.Contains("stdlib/texts/rules.ru.lang", paths)
+        Assert.Contains("stdlib/subgrammars/operators.lang", paths)
+        Assert.Contains("stdlib/types/time.lang", paths)
 
         Assert.Equal(LanguageDiagnosticSeverity.Error, CoreStdlib.defaultRuleManifest.Value.Checkers.["ExtraEndBlock"])
         Assert.Equal(

@@ -7,7 +7,7 @@
     <PackageId>AIGuiders.Platform.Modeling.Language.Parse</PackageId>
   </PropertyGroup>
   <ItemGroup>
-    <EmbeddedResource Include="stdlib\**\*.ds">
+    <EmbeddedResource Include="stdlib\**\*.lang">
       <LogicalName>stdlib/$([System.String]::Copy('%(RecursiveDir)').Replace('\', '/'))%(Filename)%(Extension)</LogicalName>
       <WithCulture>false</WithCulture>
     </EmbeddedResource>

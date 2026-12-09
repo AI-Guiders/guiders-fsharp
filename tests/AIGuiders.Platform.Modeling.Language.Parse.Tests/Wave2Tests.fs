@@ -44,9 +44,9 @@ module Wave2Tests =
                 Construct.projectAst decl blkKw "id" env.Body) text
             sink |> Seq.sortBy (fun r -> r.Id) |> Seq.toList
 
-        let fromTable = loadRoutes "constructs/routes_table.ds" None
-        let fromBlocks = loadRoutes "constructs/routes_blocks.ds" (Some "route")
-        let fromDotted = loadRoutes "constructs/routes_dotted.ds" None
+        let fromTable = loadRoutes "constructs/routes_table.gdl" None
+        let fromBlocks = loadRoutes "constructs/routes_blocks.gdl" (Some "route")
+        let fromDotted = loadRoutes "constructs/routes_dotted.gdl" None
 
         Assert.Equal<RouteItem list>(fromTable, fromBlocks)
         Assert.Equal<RouteItem list>(fromBlocks, fromDotted)
@@ -69,13 +69,13 @@ module Wave2Tests =
                 TestAlphabets.miniGdl
                 UnitProjectorRegistry.core
                 optsGdl
-                [ ("types.ds", TestAlphabets.readFixture "mini-gdl/types.ds")
-                  ("topology.ds", TestAlphabets.readFixture "mini-gdl/topology.ds") ]
+                [ ("types.gdl", TestAlphabets.readFixture "mini-gdl/types.gdl")
+                  ("topology.gdl", TestAlphabets.readFixture "mini-gdl/topology.gdl") ]
         Assert.Empty(gdlRes.Diagnostics)
 
     [<Fact>]
     let ``AliasBlockParser accepts valid aliases fixture and rejects duplicates`` () =
-        let reader = ParserUtilities.createReader TestAlphabets.miniDash (TestAlphabets.readFixture "aliases/short_names.ds")
+        let reader = ParserUtilities.createReader TestAlphabets.miniDash (TestAlphabets.readFixture "aliases/short_names.gdl")
         reader.ExpectKeyword "aliases"
         let aliases = AliasBlockParser.parse reader
         Assert.Equal("orders.main.pipeline", aliases.["ord"])

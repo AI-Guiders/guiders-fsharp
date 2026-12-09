@@ -4,7 +4,7 @@ open System
 open System.IO
 open System.Reflection
 
-/// <summary>Embedded core stdlib resources (<c>stdlib/**/*.ds</c>) shipped with <c>AIGuiders.Platform.Modeling.Language.Parse</c>.</summary>
+/// <summary>Embedded core stdlib resources (<c>stdlib/**/*.lang</c>) shipped with <c>AIGuiders.Platform.Modeling.Language.Parse</c>.</summary>
 module CoreStdlib =
 
     let private assembly = Assembly.GetExecutingAssembly()
@@ -34,29 +34,29 @@ module CoreStdlib =
 
     let defaultRuleManifest : Lazy<RuleManifest> =
         lazy
-            (match tryReadResource "stdlib/rules/rules.ds" with
+            (match tryReadResource "stdlib/rules/rules.lang" with
              | Some text -> RuleManifest.ofPipeTable text
              | None -> RuleManifest.empty)
 
     let defaultRuleTexts : Lazy<RuleTexts> =
         lazy
             (let mutable texts = RuleTexts.empty
-             match tryReadResource "stdlib/texts/rules.en.ds" with
+             match tryReadResource "stdlib/texts/rules.en.lang" with
              | Some en -> texts <- texts |> RuleTexts.withLanguage "en-US" en
              | None -> ()
-             match tryReadResource "stdlib/texts/rules.ru.ds" with
+             match tryReadResource "stdlib/texts/rules.ru.lang" with
              | Some ru -> texts <- texts |> RuleTexts.withLanguage "ru-RU" ru
              | None -> ()
              texts)
 
     let defaultCoreUnits : Lazy<UnitManifest> =
         lazy
-            (match tryReadResource "stdlib/units/core_units.ds" with
+            (match tryReadResource "stdlib/units/core_units.lang" with
              | Some text -> UnitManifest.ofPipeTable text
              | None -> UnitManifest.empty)
 
     let defaultOperatorsTable : Lazy<string> =
-        lazy (tryReadResource "stdlib/subgrammars/operators.ds" |> Option.defaultValue "")
+        lazy (tryReadResource "stdlib/subgrammars/operators.lang" |> Option.defaultValue "")
 
     let timeTypesSource : Lazy<string option> =
-        lazy (tryReadResource "stdlib/types/time.ds")
+        lazy (tryReadResource "stdlib/types/time.lang")
