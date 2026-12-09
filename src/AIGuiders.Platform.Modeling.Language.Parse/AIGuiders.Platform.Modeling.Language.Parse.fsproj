@@ -16,6 +16,10 @@
     <Compile Include="Core\ParseErrors.fs" />
     <Compile Include="Core\ImportKind.fs" />
     <Compile Include="Core\SubgrammarRegistry.fs" />
+    <Compile Include="Core\TypeSystem.fs" />
+    <Compile Include="Core\TypeCatalog.fs" />
+    <Compile Include="Core\WiringGraph.fs" />
+    <Compile Include="Core\DataFlowGraph.fs" />
     <Compile Include="Lexing\TokenKind.fs" />
     <Compile Include="Lexing\Token.fs" />
     <Compile Include="Lexing\BlockCloseStyle.fs" />
@@ -41,10 +45,28 @@
     <Compile Include="Syntax\PropertyLineParser.fs" />
     <Compile Include="Syntax\ImportLineParser.fs" />
     <Compile Include="Syntax\SurfaceSyntax.fs" />
+    <Compile Include="Syntax\TypeAndPortLineParsers.fs" />
+    <Compile Include="Syntax\ClauseAndFlowLineParsers.fs" />
+    <Compile Include="Syntax\Wave2LineGrammars.fs" />
     <Compile Include="Formatting\BlockFormatter.fs" />
     <Compile Include="Syntax\SyntaxTreeParser.fs" />
     <Compile Include="Syntax\SyntaxTree.fs" />
     <Compile Include="Syntax\SyntaxClassifier.fs" />
     <Compile Include="Syntax\AstPrinter.fs" />
+    <Compile Include="Table\TableLiteral.fs" />
+    <Compile Include="BlockSyntax.fs" />
+    <Compile Include="Alias\AliasBlockParser.fs" />
+    <Compile Include="PropertySchemas.fs" />
+    <Compile Include="AccessorGrammar.fs" />
+    <Compile Include="MemberGrammar.fs" />
+    <Compile Include="Construct.fs" />
+    <Compile Include="BlockGrammar.fs" />
+    <Compile Include="PropertyBlockParser.fs" />
+    <Compile Include="UnitGrammar.fs" />
+    <Compile Include="ParserUtilities.fs" />
+    <Compile Include="Types\TypeProjector.fs" />
+    <Compile Include="DataFlow\FlowPortsParser.fs" />
+    <Compile Include="DataFlow\FlowLinkParser.fs" />
+    <Compile Include="DataFlow\FlowLinkBlockParser.fs" />
   </ItemGroup>
 </Project>

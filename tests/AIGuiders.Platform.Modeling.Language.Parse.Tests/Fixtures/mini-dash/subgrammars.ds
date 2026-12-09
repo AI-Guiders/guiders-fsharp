@@ -1,0 +1,8 @@
+module registry subgrammars
+namespace MiniDash.Stdlib.Subgrammars
+
+| id                 | kind      | operators          | scopes       | ast_node             |
+| flow_link_grammar  | graph     | flow_arrow         | flow, card   | FlowLinkDeclaration  |
+| port_grammar       | signature | colon, eq          | ports        | PortDeclaration      |
+| type_field_grammar | schema    | -                  | type         | TypeFieldDeclaration |
+| grid_grammar       | matrix    | empty_cell, colon  | layout, grid | GridRowDeclaration   |

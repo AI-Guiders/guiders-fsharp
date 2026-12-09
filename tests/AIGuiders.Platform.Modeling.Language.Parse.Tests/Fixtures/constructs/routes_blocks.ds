@@ -1,0 +1,13 @@
+module topology routes_blocks
+namespace MiniGdl.Constructs
+
+route open
+    target = "editor"
+    weight = 10
+end route open
+
+route reload
+    target = "compiler"
+    weight = 20
+end route reload
+end topology

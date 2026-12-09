@@ -1,0 +1,8 @@
+module types cockpit
+namespace MiniGdl.Types
+
+type RoutePayload
+    string CommandId
+    int Priority
+    optional bool Sticky
+end type RoutePayload

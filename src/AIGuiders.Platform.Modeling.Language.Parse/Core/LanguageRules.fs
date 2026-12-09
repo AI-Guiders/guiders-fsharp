@@ -212,3 +212,120 @@ and LanguageRules private () =
         byRule.[rule].CreateException(message, sourceOffset)
     static member raiseRule (rule: LanguageRule) (message: string) (sourceOffset: int option) =
         raise (byRule.[rule].CreateException(message, sourceOffset))
+
+/// <summary>Data-driven checker manifest loaded from a <c>module registry rules</c> pipe table.</summary>
+type RuleManifest =
+    { Checkers: Map<string, LanguageDiagnosticSeverity> }
+
+module RuleManifest =
+
+    let empty : RuleManifest = { Checkers = Map.empty }
+
+    let private parseSeverity (raw: string) =
+        match raw.Trim().ToLowerInvariant() with
+        | "warning" | "warn" -> LanguageDiagnosticSeverity.Warning
+        | "info" | "information" -> LanguageDiagnosticSeverity.Information
+        | _ -> LanguageDiagnosticSeverity.Error
+
+    let ofPipeTable (tableText: string) : RuleManifest =
+        if String.IsNullOrWhiteSpace tableText then
+            empty
+        else
+            let lines =
+                tableText.Split([| '\r'; '\n' |], StringSplitOptions.RemoveEmptyEntries)
+                |> Array.map (fun l -> l.Trim())
+                |> Array.filter (fun l -> l.StartsWith('|'))
+
+            if lines.Length <= 1 then
+                empty
+            else
+                let checkers =
+                    lines.[1..]
+                    |> Array.choose (fun line ->
+                        let cells = line.Split('|', StringSplitOptions.RemoveEmptyEntries ||| StringSplitOptions.TrimEntries)
+                        if cells.Length >= 2 && not (cells.[0] |> Seq.forall (fun c -> c = '-' || c = ':')) then
+                            Some(cells.[0], parseSeverity cells.[1])
+                        else
+                            None)
+                    |> Map.ofArray
+                { Checkers = checkers }
+
+    let isCheckerEnabled (manifest: RuleManifest) (checkerId: string) =
+        manifest.Checkers.IsEmpty || manifest.Checkers.ContainsKey checkerId
+
+    let configuredSeverity (manifest: RuleManifest) (checkerId: string) (fallback: LanguageDiagnosticSeverity) =
+        manifest.Checkers
+        |> Map.tryFind checkerId
+        |> Option.defaultValue fallback
+
+/// <summary>Localized rule templates loaded from <c>module texts</c> pipe tables (<c>| target | label |</c>).</summary>
+type RuleTexts =
+    { TemplatesByLanguage: Map<string, Map<string, string>> }
+
+module RuleTexts =
+
+    let empty : RuleTexts = { TemplatesByLanguage = Map.empty }
+
+    let parseTemplates (tableText: string) : Map<string, string> =
+        if String.IsNullOrWhiteSpace tableText then
+            Map.empty
+        else
+            let lines =
+                tableText.Split([| '\r'; '\n' |], StringSplitOptions.RemoveEmptyEntries)
+                |> Array.map (fun l -> l.Trim())
+                |> Array.filter (fun l -> l.StartsWith('|'))
+
+            if lines.Length <= 1 then
+                Map.empty
+            else
+                lines.[1..]
+                |> Array.choose (fun line ->
+                    let normalized = line.Replace(@"\|", "\u001F")
+                    let cells = normalized.Split('|', StringSplitOptions.RemoveEmptyEntries ||| StringSplitOptions.TrimEntries)
+                    if cells.Length >= 2 && not (cells.[0] |> Seq.forall (fun c -> c = '-' || c = ':')) then
+                        let key =
+                            if cells.[0].StartsWith("rule.", StringComparison.OrdinalIgnoreCase) then
+                                cells.[0].Substring(5)
+                            else
+                                cells.[0]
+                        let label = cells.[1].Replace("\u001F", "|")
+                        Some(key, label)
+                    else
+                        None)
+                |> Map.ofArray
+
+    let withLanguage (language: string) (tableText: string) (texts: RuleTexts) : RuleTexts =
+        let key = language.Trim().ToLowerInvariant()
+        let parsed = parseTemplates tableText
+        { TemplatesByLanguage = texts.TemplatesByLanguage |> Map.add key parsed }
+
+    let tryResolveText (texts: RuleTexts) (key: string) (language: string option) : string option =
+        let normalizedKey =
+            if key.StartsWith("rule.", StringComparison.OrdinalIgnoreCase) then key.Substring(5) else key
+        let langKey =
+            language
+            |> Option.map (fun l -> l.Trim().ToLowerInvariant())
+            |> Option.defaultValue "en"
+        let exact =
+            texts.TemplatesByLanguage
+            |> Map.tryFind langKey
+            |> Option.bind (Map.tryFind normalizedKey)
+        let prefix =
+            if exact.IsSome then exact
+            else
+                texts.TemplatesByLanguage
+                |> Map.tryPick (fun k v ->
+                    if langKey.StartsWith(k, StringComparison.OrdinalIgnoreCase) || k.StartsWith(langKey, StringComparison.OrdinalIgnoreCase) then
+                        v |> Map.tryFind normalizedKey
+                    else
+                        None)
+        if prefix.IsSome then prefix
+        else
+            texts.TemplatesByLanguage
+            |> Map.tryFind "en"
+            |> Option.bind (Map.tryFind normalizedKey)
+
+    let formatMessage (texts: RuleTexts) (key: string) (language: string option) ([<ParamArray>] args: obj[]) : string =
+        match tryResolveText texts key language with
+        | Some template -> String.Format(System.Globalization.CultureInfo.InvariantCulture, template, args)
+        | None -> key

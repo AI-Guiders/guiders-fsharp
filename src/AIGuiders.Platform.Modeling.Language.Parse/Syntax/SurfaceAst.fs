@@ -15,7 +15,11 @@ module SurfaceAst =
         | SurfaceAstNode.Line n -> n.Id
         | SurfaceAstNode.BlankLine n -> n.Id
         | SurfaceAstNode.ImportDeclaration n -> n.Id
+        | SurfaceAstNode.TypeFieldDeclaration n -> n.Id
         | SurfaceAstNode.PropertyAssignment n -> n.Id
+        | SurfaceAstNode.PortDeclaration n -> n.Id
+        | SurfaceAstNode.FlowLinkDeclaration n -> n.Id
+        | SurfaceAstNode.ClauseDeclaration n -> n.Id
         | SurfaceAstNode.TableRowDeclaration n -> n.Id
         | SurfaceAstNode.CustomNode n -> n.Id
 
@@ -28,7 +32,11 @@ module SurfaceAst =
         | SurfaceAstNode.Line n -> n.Span
         | SurfaceAstNode.BlankLine n -> n.Span
         | SurfaceAstNode.ImportDeclaration n -> n.Span
+        | SurfaceAstNode.TypeFieldDeclaration n -> n.Span
         | SurfaceAstNode.PropertyAssignment n -> n.Span
+        | SurfaceAstNode.PortDeclaration n -> n.Span
+        | SurfaceAstNode.FlowLinkDeclaration n -> n.Span
+        | SurfaceAstNode.ClauseDeclaration n -> n.Span
         | SurfaceAstNode.TableRowDeclaration n -> n.Span
         | SurfaceAstNode.CustomNode n -> n.Span
 
@@ -46,7 +54,11 @@ module SurfaceAst =
         | SurfaceAstNode.EndBlock n -> n.Tokens
         | SurfaceAstNode.Line n -> n.Tokens
         | SurfaceAstNode.ImportDeclaration n -> n.Tokens
+        | SurfaceAstNode.TypeFieldDeclaration n -> n.Tokens
         | SurfaceAstNode.PropertyAssignment n -> n.Tokens
+        | SurfaceAstNode.PortDeclaration n -> n.Tokens
+        | SurfaceAstNode.FlowLinkDeclaration n -> n.Tokens
+        | SurfaceAstNode.ClauseDeclaration n -> n.Tokens
         | SurfaceAstNode.TableRowDeclaration n -> n.Tokens
         | SurfaceAstNode.CustomNode n -> n.Tokens
         | _ -> Array.empty
@@ -67,7 +79,11 @@ module SurfaceAst =
         | SurfaceAstNode.Line _ -> SurfaceAstNodeKind.Line
         | SurfaceAstNode.BlankLine _ -> SurfaceAstNodeKind.BlankLine
         | SurfaceAstNode.ImportDeclaration _ -> SurfaceAstNodeKind.ImportDeclaration
+        | SurfaceAstNode.TypeFieldDeclaration _ -> SurfaceAstNodeKind.TypeFieldDeclaration
         | SurfaceAstNode.PropertyAssignment _ -> SurfaceAstNodeKind.PropertyAssignment
+        | SurfaceAstNode.PortDeclaration _ -> SurfaceAstNodeKind.PortDeclaration
+        | SurfaceAstNode.FlowLinkDeclaration _ -> SurfaceAstNodeKind.FlowLinkDeclaration
+        | SurfaceAstNode.ClauseDeclaration _ -> SurfaceAstNodeKind.ClauseDeclaration
         | SurfaceAstNode.TableRowDeclaration _ -> SurfaceAstNodeKind.TableRowDeclaration
         | SurfaceAstNode.CustomNode _ -> SurfaceAstNodeKind.CustomNode
 
@@ -163,7 +179,11 @@ module SurfaceAst =
         | SurfaceAstNode.ModuleDeclaration _
         | SurfaceAstNode.BlockDeclaration _
         | SurfaceAstNode.ImportDeclaration _
+        | SurfaceAstNode.TypeFieldDeclaration _
         | SurfaceAstNode.PropertyAssignment _
+        | SurfaceAstNode.PortDeclaration _
+        | SurfaceAstNode.FlowLinkDeclaration _
+        | SurfaceAstNode.ClauseDeclaration _
         | SurfaceAstNode.TableRowDeclaration _
         | SurfaceAstNode.CustomNode _ -> true
         | _ -> false

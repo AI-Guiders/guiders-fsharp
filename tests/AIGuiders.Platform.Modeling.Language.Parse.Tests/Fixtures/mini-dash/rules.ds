@@ -1,0 +1,8 @@
+module registry rules
+namespace MiniDash.Stdlib.Rules
+
+| checker                        | severity |
+| ExtraEndBlock                  | error    |
+| MismatchedEndKeyword           | error    |
+| UnresolvedImportOrReference    | error    |
+| flow.unfiltered                | warning  |

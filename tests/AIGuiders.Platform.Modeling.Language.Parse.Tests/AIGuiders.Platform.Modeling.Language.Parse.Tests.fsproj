@@ -11,8 +11,15 @@
     <PackageReference Include="FsCheck.Xunit" />
   </ItemGroup>
   <ItemGroup>
+    <Content Include="Fixtures\**\*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+  <ItemGroup>
     <Compile Include="TestAlphabets.fs" />
     <Compile Include="Wave1Properties.fs" />
+    <Compile Include="Wave2Properties.fs" />
+    <Compile Include="Wave2Tests.fs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\AIGuiders.Platform.Modeling.Language.Parse\AIGuiders.Platform.Modeling.Language.Parse.fsproj" />

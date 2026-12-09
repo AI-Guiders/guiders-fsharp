@@ -1,0 +1,6 @@
+aliases
+| short | target              |
+|---|---|
+| ord   | orders.main.pipeline |
+| sum   | orders.summary       |
+end aliases

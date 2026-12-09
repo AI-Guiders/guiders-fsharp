@@ -1,0 +1,13 @@
+module topology workspace
+namespace MiniGdl.Topology
+import types from MiniGdl.Types
+
+ports
+    input stream gestures: RoutePayload
+    output stream actions: RoutePayload
+    default input gestures
+    default output actions
+end ports
+
+gestures [tap] -> [dispatch] actions
+end topology

@@ -4,7 +4,7 @@ open AIGuiders.Platform.Modeling.Core.Identity
 open AIGuiders.Platform.Modeling.Language.Parse.Core
 open AIGuiders.Platform.Modeling.Language.Parse.Lexing
 
-/// Domain-neutral typed syntax tree for L(Sigma) block surfaces.
+/// Domain-neutral typed syntax tree for L(Sigma) block and flow surfaces.
 [<RequireQualifiedAccess>]
 type SurfaceAstNode =
     | CompilationUnit of CompilationUnitSyntax
@@ -14,7 +14,11 @@ type SurfaceAstNode =
     | Line of LineSyntax
     | BlankLine of BlankLineSyntax
     | ImportDeclaration of ImportDeclarationSyntax
+    | TypeFieldDeclaration of TypeFieldSyntax
     | PropertyAssignment of PropertySyntax
+    | PortDeclaration of PortDeclarationSyntax
+    | FlowLinkDeclaration of FlowLinkSyntax
+    | ClauseDeclaration of ClauseSyntax
     | TableRowDeclaration of TableRowSyntax
     | CustomNode of CustomNodeSyntax
 
@@ -65,6 +69,15 @@ and ImportDeclarationSyntax =
       Alias: string option
       Tokens: SyntaxToken[] }
 
+and TypeFieldSyntax =
+    { Id: NodeId
+      Span: TextSpan
+      Optional: bool
+      FieldType: SchemaType
+      FieldPath: DotSyntax
+      FieldName: string
+      Tokens: SyntaxToken[] }
+
 and PropertySyntax =
     { Id: NodeId
       Span: TextSpan
@@ -79,6 +92,49 @@ and PropertySyntax =
 
     member this.Operator : Operator =
         this.EqualsToken.Operator |> Option.defaultValue Operator.eq
+
+and PortDeclRole =
+    | PortInput
+    | PortOutput
+    | PortParam
+
+and PortDeclarationSyntax =
+    { Id: NodeId
+      Span: TextSpan
+      Role: PortDeclRole
+      PortShape: PortShapeSyntax option
+      PortName: string
+      ValueType: string option
+      DefaultValue: string option
+      ColumnBinding: string option
+      Tokens: SyntaxToken[] }
+
+and FlowLinkSyntax =
+    { Id: NodeId
+      Span: TextSpan
+      Source: FlowEndpointSyntax
+      Target: FlowEndpointSyntax
+      FromPath: DotSyntax
+      FromNode: string
+      FromPort: string option
+      ToPath: DotSyntax
+      ToNode: string
+      ToPort: string option
+      Tokens: SyntaxToken[] }
+
+    member this.Operator : Operator =
+        this.Tokens
+        |> Array.tryPick (fun t ->
+            match t.Operator with
+            | Some op when Operator.isFlowArrow op -> Some op
+            | _ -> None)
+        |> Option.defaultValue Operator.flowArrow
+
+and ClauseSyntax =
+    { Id: NodeId
+      Span: TextSpan
+      Kind: ClauseKind
+      Tokens: SyntaxToken[] }
 
 and TableRowSyntax =
     { Id: NodeId
@@ -110,6 +166,10 @@ type SurfaceAstNodeKind =
     | Line = 4
     | BlankLine = 5
     | ImportDeclaration = 6
-    | PropertyAssignment = 7
-    | TableRowDeclaration = 8
-    | CustomNode = 9
+    | TypeFieldDeclaration = 7
+    | PropertyAssignment = 8
+    | PortDeclaration = 9
+    | FlowLinkDeclaration = 10
+    | ClauseDeclaration = 11
+    | TableRowDeclaration = 12
+    | CustomNode = 13

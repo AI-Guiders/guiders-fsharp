@@ -1,0 +1,15 @@
+module types metrics
+namespace MiniDash.Metrics
+
+type OrderRow
+    int OrderId
+    string CustomerName as "Customer"
+    optional decimal Amount format = "0.00"
+    array int 4 Buckets
+end type OrderRow
+
+type SummaryRow
+| name    | type            | optional | label   |
+| Total   | decimal         | false    | "Total" |
+| Notes   | optional string | true     | "Notes" |
+end type SummaryRow
