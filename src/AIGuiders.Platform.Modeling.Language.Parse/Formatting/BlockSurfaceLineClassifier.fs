@@ -59,12 +59,13 @@ module BlockSurfaceLineClassifier =
                 if eqCI kw aKw && eqCI sub aSub then Some(targetKind, id) else None)
         | _ -> None
 
-    /// Classify a line from tokens between newlines using <paramref name="alphabet"/> Sigma.
-    let classifyLineTokens (alphabet: LanguageAlphabet) (tokens: Token list) : LineKind =
+    /// Classify a line from tokens between newlines using <paramref name="alphabet"/> Sigma,
+    /// returning `(LineKind, headerRuleBodyless)`.
+    let classifyLineTokensDetailed (alphabet: LanguageAlphabet) (tokens: Token list) : LineKind * bool =
         let sigTokens = significantTokens tokens
 
         if sigTokens.IsEmpty then
-            Blank
+            Blank, false
         else
             let normTokens =
                 match sigTokens with
@@ -73,49 +74,59 @@ module BlockSurfaceLineClassifier =
                 | other -> other
 
             match normTokens with
-            | [ { Kind = TokenKind.LBrace } ] -> BraceOpen
-            | { Kind = TokenKind.RBrace } :: _ -> BraceClose
+            | [ { Kind = TokenKind.LBrace } ] -> BraceOpen, false
+            | { Kind = TokenKind.RBrace } :: _ -> BraceClose, false
             | { Kind = TokenKind.Ident; Value = kw } :: { Kind = TokenKind.Ident; Value = kind } :: rest
                 when eqCI kw "end" ->
-                End(kind, tryReadOptionalId rest)
+                End(kind, tryReadOptionalId rest), false
             | { Kind = TokenKind.Ident; Value = kw } :: { Kind = TokenKind.Ident; Value = kind } :: { Kind = TokenKind.Ident; Value = id } :: _
                 when eqCI kw "module" ->
-                ModuleHeader(kind, id)
+                ModuleHeader(kind, id), false
             | _ ->
-                match tryMatchUnitAlias alphabet normTokens with
-                | Some(targetKind, id) -> ModuleHeader(targetKind, id)
+                match HeaderRule.tryMatchAll alphabet.HeaderRules normTokens with
+                | Some(HeaderMatchResult.MatchedModule(kind, id)) ->
+                    ModuleHeader(kind, id), false
+                | Some(HeaderMatchResult.MatchedBlock(kind, idOpt, bodyless)) ->
+                    BlockOpener(kind, idOpt), bodyless
                 | None ->
-                    match tryMatchCompositeHeader alphabet normTokens with
-                    | Some targetKind -> BlockOpener(targetKind, None)
+                    match tryMatchUnitAlias alphabet normTokens with
+                    | Some(targetKind, id) -> ModuleHeader(targetKind, id), false
                     | None ->
-                        match normTokens with
-                        | { Kind = TokenKind.Ident; Value = f } :: rest
-                            when alphabet.SupportsFromImportBlock
-                                 && eqCI f "from"
-                                 && rest |> List.exists (fun t -> t.Kind = TokenKind.Ident && eqCI t.Value "import") ->
-                            let importIdx =
-                                rest |> List.findIndex (fun t -> t.Kind = TokenKind.Ident && eqCI t.Value "import")
-                            let nsTokens = rest |> List.take importIdx
-                            let afterImport = rest |> List.skip (importIdx + 1)
-                            let nsName = nsTokens |> List.map (fun t -> t.Value) |> String.concat ""
-                            match afterImport with
-                            | []
-                            | [ { Kind = TokenKind.LBrace } ] -> BlockOpener("import", Some nsName)
-                            | _ -> Content
-                        | { Kind = TokenKind.Ident; Value = kw } :: { Kind = TokenKind.Ident; Value = id } :: _
-                            when LanguageAlphabet.isNamedBlockKeyword alphabet kw && not (eqCI id "as") ->
-                            BlockOpener(kw, Some id)
-                        | _ when hasEquals normTokens -> Content
-                        | { Kind = TokenKind.Ident; Value = kw } :: { Kind = TokenKind.Colon } :: { Kind = TokenKind.Ident; Value = w } :: rest
-                            when alphabet.ColonWeightedBlockKeywords.Contains(kw.ToLowerInvariant())
-                                 && (Int32.TryParse w |> fst)
-                                 && (match rest with [] | [ { Kind = TokenKind.LBrace } ] -> true | _ -> false) ->
-                            BlockOpener(kw, None)
-                        | _ :: { Kind = TokenKind.Colon } :: _ -> Content
-                        | { Kind = TokenKind.Ident; Value = kw } :: _
-                            when LanguageAlphabet.isAnonymousBlockKeyword alphabet kw ->
-                            BlockOpener(kw, None)
-                        | _ -> Content
+                        match tryMatchCompositeHeader alphabet normTokens with
+                        | Some targetKind -> BlockOpener(targetKind, None), false
+                        | None ->
+                            match normTokens with
+                            | { Kind = TokenKind.Ident; Value = f } :: rest
+                                when alphabet.SupportsFromImportBlock
+                                     && eqCI f "from"
+                                     && rest |> List.exists (fun t -> t.Kind = TokenKind.Ident && eqCI t.Value "import") ->
+                                let importIdx =
+                                    rest |> List.findIndex (fun t -> t.Kind = TokenKind.Ident && eqCI t.Value "import")
+                                let nsTokens = rest |> List.take importIdx
+                                let afterImport = rest |> List.skip (importIdx + 1)
+                                let nsName = nsTokens |> List.map (fun t -> t.Value) |> String.concat ""
+                                match afterImport with
+                                | []
+                                | [ { Kind = TokenKind.LBrace } ] -> BlockOpener("import", Some nsName), false
+                                | _ -> Content, false
+                            | { Kind = TokenKind.Ident; Value = kw } :: { Kind = TokenKind.Ident; Value = id } :: _
+                                when LanguageAlphabet.isNamedBlockKeyword alphabet kw && not (eqCI id "as") ->
+                                BlockOpener(kw, Some id), false
+                            | _ when hasEquals normTokens -> Content, false
+                            | { Kind = TokenKind.Ident; Value = kw } :: { Kind = TokenKind.Colon } :: { Kind = TokenKind.Ident; Value = w } :: rest
+                                when alphabet.ColonWeightedBlockKeywords.Contains(kw.ToLowerInvariant())
+                                     && (Int32.TryParse w |> fst)
+                                     && (match rest with [] | [ { Kind = TokenKind.LBrace } ] -> true | _ -> false) ->
+                                BlockOpener(kw, None), false
+                            | _ :: { Kind = TokenKind.Colon } :: _ -> Content, false
+                            | { Kind = TokenKind.Ident; Value = kw } :: _
+                                when LanguageAlphabet.isAnonymousBlockKeyword alphabet kw ->
+                                BlockOpener(kw, None), false
+                            | _ -> Content, false
+
+    /// Classify a line from tokens between newlines using <paramref name="alphabet"/> Sigma.
+    let classifyLineTokens (alphabet: LanguageAlphabet) (tokens: Token list) : LineKind =
+        fst (classifyLineTokensDetailed alphabet tokens)
 
     let classifyTrimmedLine (alphabet: LanguageAlphabet) (trimmed: string) : LineKind =
         if String.IsNullOrWhiteSpace trimmed then

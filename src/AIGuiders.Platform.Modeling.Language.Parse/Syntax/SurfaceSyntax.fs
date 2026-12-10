@@ -56,11 +56,11 @@ module SurfaceSyntax =
         counter.Value <- counter.Value + 1
         id
 
-    let private containerKind (frame: MutableNode) : string option =
+    let private containerKindAndIsModule (frame: MutableNode) : bool * string option =
         match frame.Payload with
-        | NodePayload.Module directive -> Some directive.Kind
-        | NodePayload.Block(opener, _) -> Some opener.Keyword
-        | _ -> None
+        | NodePayload.Module directive -> true, Some directive.Kind
+        | NodePayload.Block(opener, _) -> false, Some opener.Keyword
+        | _ -> false, None
 
     let rec private toImmutable (alphabet: LanguageAlphabet) (node: MutableNode) : SurfaceAstNode =
         let children = node.Children |> Seq.map (toImmutable alphabet) |> Array.ofSeq
@@ -198,12 +198,22 @@ module SurfaceSyntax =
                 let span = TextSpan.Create first.Start (max 1 (last.Start + max 1 last.Length - first.Start))
                 Some { Span = span; Tokens = afterBrace }
 
-    let private blockOpenerHasBody (alphabet: LanguageAlphabet) (kind: string) (lineTokens: Token list) (braceOpens: int) (braceCloses: int) : bool * bool =
+    let private blockOpenerHasBody (alphabet: LanguageAlphabet) (kind: string) (lineTokens: Token list) (ruleBodyless: bool) (braceOpens: int) (braceCloses: int) : bool * bool =
+        let kindNorm = kind.Trim().ToLowerInvariant()
+        let hasBodylessTrigger =
+            match alphabet.BodylessBlockTriggers |> Map.tryFind kindNorm with
+            | None -> false
+            | Some triggers ->
+                lineTokens
+                |> List.skipWhile (fun t -> t.Kind <> TokenKind.Ident)
+                |> List.truncate 6
+                |> List.exists (fun t -> t.Kind = TokenKind.Ident && triggers.Contains(t.Value.Trim().ToLowerInvariant()))
+
         if braceOpens > braceCloses then
             true, true
         elif braceOpens > 0 && braceOpens = braceCloses then
             false, true
-        elif alphabet.BodylessBlockPredicates |> List.exists (fun pred -> pred kind lineTokens) then
+        elif ruleBodyless || alphabet.BodylessBlockKeywords.Contains kindNorm || hasBodylessTrigger then
             false, false
         else
             true, false
@@ -284,7 +294,7 @@ module SurfaceSyntax =
                 | None -> continueParsing <- false
                 | Some line ->
                     skipPendingUpdate <- false
-                    let lineKind = BlockSurfaceLineClassifier.classifyLineTokens alphabet line.Tokens
+                    let lineKind, ruleBodyless = BlockSurfaceLineClassifier.classifyLineTokensDetailed alphabet line.Tokens
 
                     let braceOpens = line.Tokens |> List.filter (fun t -> t.Kind = TokenKind.LBrace) |> List.length
                     let braceCloses = line.Tokens |> List.filter (fun t -> t.Kind = TokenKind.RBrace) |> List.length
@@ -306,12 +316,13 @@ module SurfaceSyntax =
                         container.Children.Add moduleNode
                         parseContainerBody moduleNode true false
                     | BlockSurfaceLineClassifier.BlockOpener(kind, blockId) when
-                        LanguageAlphabet.allowsChildBlock alphabet (containerKind container) kind ->
+                        (let isMod, cKind = containerKindAndIsModule container
+                         LanguageAlphabet.allowsChildBlockIn alphabet isMod cKind kind) ->
                         let opener =
                             match blockId with
                             | Some bid -> BlockOpener.Named(kind, bid)
                             | None -> BlockOpener.Anonymous kind
-                        let hasBody, braceOpened = blockOpenerHasBody alphabet kind line.Tokens braceOpens braceCloses
+                        let hasBody, braceOpened = blockOpenerHasBody alphabet kind line.Tokens ruleBodyless braceOpens braceCloses
                         let blockNode =
                             mkNode
                                 (NodePayload.Block(opener, not hasBody))

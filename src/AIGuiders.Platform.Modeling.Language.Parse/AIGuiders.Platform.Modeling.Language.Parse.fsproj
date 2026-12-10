@@ -83,6 +83,7 @@
     <Compile Include="DataFlow\FlowGraphProjector.fs" />
     <Compile Include="Document\UnitSource.fs" />
     <Compile Include="Project\LanguageProjectConfig.fs" />
+    <Compile Include="Project\LanguageDefinition.fs" />
     <Compile Include="Document\UnitIndex.fs" />
     <Compile Include="Document\ModuleImportGuard.fs" />
     <Compile Include="Document\ModuleImportResolver.fs" />

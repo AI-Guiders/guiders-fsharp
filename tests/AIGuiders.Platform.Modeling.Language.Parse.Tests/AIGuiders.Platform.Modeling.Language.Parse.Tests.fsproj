@@ -22,6 +22,7 @@
     <Compile Include="Wave2Tests.fs" />
     <Compile Include="Wave3Properties.fs" />
     <Compile Include="Wave3Tests.fs" />
+    <Compile Include="DashSpecCorpusTests.fs" />
     <Compile Include="TextBoundaryInvariantTests.fs" />
   </ItemGroup>
   <ItemGroup>

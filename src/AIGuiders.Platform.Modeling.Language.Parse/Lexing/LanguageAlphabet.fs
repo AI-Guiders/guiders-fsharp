@@ -99,6 +99,94 @@ module StandardLiteralClassifiers =
                   | Some e -> Some e
                   | None -> Some(LiteralScanResult.Matched("IanaZone", text.[start .. i - 1], i)) }
 
+    let tryFindPrefix (name: string) : PrefixLiteralClassifier option =
+        match name.Trim().ToLowerInvariant() with
+        | "hexcolor" | "hex_color" -> Some hexColor
+        | "relativeday" | "relative_day" -> Some relativeDay
+        | _ -> None
+
+    let tryFindIdent (name: string) : IdentLiteralClassifier option =
+        match name.Trim().ToLowerInvariant() with
+        | "timeshift" | "time_shift" -> Some timeShift
+        | "ianazone" | "iana_zone" -> Some ianaZone
+        | _ -> None
+
+[<RequireQualifiedAccess>]
+type HeaderPatternSegment =
+    | Literal of word: string
+    | WildcardOne
+    | Slot of name: string
+    | Wildcard
+
+[<RequireQualifiedAccess>]
+type HeaderTarget =
+    | OpenModule of kind: string
+    | OpenBlock of kind: string
+    | OpenSlotBlock of slotName: string
+
+type HeaderRule =
+    { Pattern: HeaderPatternSegment list
+      Target: HeaderTarget
+      IdSlot: string option
+      Bodyless: bool }
+
+[<RequireQualifiedAccess>]
+type HeaderMatchResult =
+    | MatchedModule of kind: string * id: string
+    | MatchedBlock of kind: string * id: string option * bodyless: bool
+
+module HeaderRule =
+
+    let private eqCI a b = String.Equals(a, b, StringComparison.OrdinalIgnoreCase)
+
+    let tryMatch (rule: HeaderRule) (tokens: Token list) : HeaderMatchResult option =
+        let captures = System.Collections.Generic.Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+
+        let rec loop (pat: HeaderPatternSegment list) (toks: Token list) : Token list option =
+            match pat, toks with
+            | [], rest -> Some rest
+            | [ HeaderPatternSegment.Wildcard ], _ -> Some []
+            | HeaderPatternSegment.Wildcard :: _, _ -> None
+            | HeaderPatternSegment.Literal expected :: pRest, (tok: Token) :: tRest
+                when tok.Kind = TokenKind.Ident && eqCI tok.Value expected ->
+                loop pRest tRest
+            | HeaderPatternSegment.WildcardOne :: pRest, (tok: Token) :: tRest
+                when tok.Kind = TokenKind.Ident || tok.Kind = TokenKind.String ->
+                loop pRest tRest
+            | HeaderPatternSegment.Slot slotName :: pRest, (tok: Token) :: tRest
+                when tok.Kind = TokenKind.Ident || tok.Kind = TokenKind.String ->
+                captures.[slotName] <- tok.Value
+                loop pRest tRest
+            | _ -> None
+
+        match loop rule.Pattern tokens with
+        | None -> None
+        | Some tail ->
+            let resolvedId =
+                rule.IdSlot
+                |> Option.bind (fun slot ->
+                    match captures.TryGetValue slot with
+                    | true, v -> Some v
+                    | false, _ -> None)
+            match rule.Target with
+            | HeaderTarget.OpenModule modKind ->
+                let modId =
+                    resolvedId
+                    |> Option.orElseWith (fun () ->
+                        match tail with
+                        | (tok: Token) :: _ when tok.Kind = TokenKind.Ident -> Some tok.Value
+                        | _ -> None)
+                modId |> Option.map (fun id -> HeaderMatchResult.MatchedModule(modKind, id))
+            | HeaderTarget.OpenBlock blkKind ->
+                Some(HeaderMatchResult.MatchedBlock(blkKind, resolvedId, rule.Bodyless))
+            | HeaderTarget.OpenSlotBlock slotName ->
+                match captures.TryGetValue slotName with
+                | true, blkKind -> Some(HeaderMatchResult.MatchedBlock(blkKind, resolvedId, rule.Bodyless))
+                | false, _ -> None
+
+    let tryMatchAll (rules: HeaderRule list) (tokens: Token list) : HeaderMatchResult option =
+        rules |> List.tryPick (fun r -> tryMatch r tokens)
+
 /// <summary>Formal alphabet Sigma parameterizing L(Sigma) (GUIDERS-FSHARP-ADR-0012).</summary>
 type LanguageAlphabet =
     { Name: string
@@ -113,11 +201,13 @@ type LanguageAlphabet =
       CompositeBlockHeaders: (string[] * string) list
       ColonWeightedBlockKeywords: Set<string>
       UnitHeaderAliases: (string * string * string) list
+      HeaderRules: HeaderRule list
       SupportsImportStatements: bool
       SupportsFromImportBlock: bool
       SuppressChildBlocksIn: Set<string>
       AllowedSubBlocksByContainer: Map<string, Set<string>>
-      BodylessBlockPredicates: (string -> Token list -> bool) list
+      BodylessBlockKeywords: Set<string>
+      BodylessBlockTriggers: Map<string, Set<string>>
       PrefixLiterals: PrefixLiteralClassifier list
       IdentLiterals: IdentLiteralClassifier list
       LiteralKindsAsNumberSyntax: Set<string>
@@ -158,11 +248,13 @@ module LanguageAlphabet =
           CompositeBlockHeaders = []
           ColonWeightedBlockKeywords = Set.empty
           UnitHeaderAliases = []
+          HeaderRules = []
           SupportsImportStatements = true
           SupportsFromImportBlock = true
           SuppressChildBlocksIn = Set.empty
           AllowedSubBlocksByContainer = Map.empty
-          BodylessBlockPredicates = []
+          BodylessBlockKeywords = Set.empty
+          BodylessBlockTriggers = Map.empty
           PrefixLiterals = []
           IdentLiterals = []
           LiteralKindsAsNumberSyntax = Set.empty
@@ -200,6 +292,11 @@ module LanguageAlphabet =
             SuppressChildBlocksIn = ciSet alphabet.SuppressChildBlocksIn
             AllowedSubBlocksByContainer =
                 alphabet.AllowedSubBlocksByContainer
+                |> Map.toSeq
+                |> ciMap
+            BodylessBlockKeywords = ciSet alphabet.BodylessBlockKeywords
+            BodylessBlockTriggers =
+                alphabet.BodylessBlockTriggers
                 |> Map.toSeq
                 |> ciMap
             LiteralKindsAsNumberSyntax = ciSet alphabet.LiteralKindsAsNumberSyntax
@@ -242,15 +339,18 @@ module LanguageAlphabet =
             || alphabet.AnonymousBlockKeywords.Contains lower
             || alphabet.ControlKeywords.Contains lower
 
-    let allowsChildBlock (alphabet: LanguageAlphabet) (containerKind: string option) (childKind: string) : bool =
+    let allowsChildBlockIn (alphabet: LanguageAlphabet) (parentIsModule: bool) (containerKind: string option) (childKind: string) : bool =
         match containerKind with
         | None -> true
         | Some parent ->
             let parentLower = parent.Trim().ToLowerInvariant()
             let childLower = childKind.Trim().ToLowerInvariant()
-            if alphabet.SuppressChildBlocksIn.Contains parentLower then
+            if not parentIsModule && alphabet.SuppressChildBlocksIn.Contains parentLower then
                 false
             else
                 match alphabet.AllowedSubBlocksByContainer |> Map.tryFind parentLower with
                 | Some allowed -> allowed.Contains childLower
                 | None -> true
+
+    let allowsChildBlock (alphabet: LanguageAlphabet) (containerKind: string option) (childKind: string) : bool =
+        allowsChildBlockIn alphabet false containerKind childKind

@@ -119,9 +119,8 @@ module Wave3Tests =
         let reparsed = AIGuiders.Platform.Modeling.Language.Parse.Types.TypeProjector.parseTypesModule TestAlphabets.miniGdl mergedText
         Assert.Equal(2, reparsed.Length)
 
-        let html = AstPrinter.printHighlightedHtml TestAlphabets.miniGdl "GDL" "gdl" "module types t1\nend types\n"
-        Assert.Contains("lang-tok-module", html)
-        Assert.Contains("lang-fenced-block", html)
+        let spans = SyntaxTree.classifiedSpans (SyntaxTree.parse TestAlphabets.miniGdl "module types t1\nend types\n")
+        Assert.Contains(spans, fun s -> s.Kind = LanguageSyntaxKind.ModuleHeader)
 
         let badTree =
             SurfaceSyntax.parseWithGrammars

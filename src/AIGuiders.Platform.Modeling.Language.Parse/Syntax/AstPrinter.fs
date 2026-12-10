@@ -1,14 +1,13 @@
 namespace AIGuiders.Platform.Modeling.Language.Parse.Syntax
 
 open System
-open System.Text
 open AIGuiders.Platform.Modeling.Core.Identity
 open AIGuiders.Platform.Modeling.Language.Parse.Core
 open AIGuiders.Platform.Modeling.Language.Parse.Formatting
 open AIGuiders.Platform.Modeling.Language.Parse.Lexing
 open AIGuiders.Platform.Modeling.Language.Parse.Types
 
-/// <summary>Pure AST synthesis, AST-level member merge, HTML token highlighting, and AST -> text projection for L(Sigma) (ADR-0128 / ADR-0143).</summary>
+/// <summary>Pure AST synthesis, AST-level member merge, and AST -> text projection for L(Sigma) (ADR-0128).</summary>
 module AstPrinter =
 
     let private emptySpan = TextSpan.Create 0 0
@@ -284,55 +283,6 @@ module AstPrinter =
 
     let printTypesUnit (unit: SurfaceAstNode) (_ns: string option) : string =
         print unit FormatOptions.defaultOptions
-
-    let private syntaxKindCssClass (kind: LanguageSyntaxKind) : string =
-        match kind with
-        | LanguageSyntaxKind.Comment -> "lang-tok-comment"
-        | LanguageSyntaxKind.ModuleHeader -> "lang-tok-module"
-        | LanguageSyntaxKind.Keyword -> "lang-tok-keyword"
-        | LanguageSyntaxKind.EndKeyword -> "lang-tok-end"
-        | LanguageSyntaxKind.String -> "lang-tok-string"
-        | LanguageSyntaxKind.Number -> "lang-tok-number"
-        | LanguageSyntaxKind.Operator -> "lang-tok-operator"
-        | LanguageSyntaxKind.Identifier -> "lang-tok-ident"
-        | LanguageSyntaxKind.Punctuation -> "lang-tok-punct"
-        | LanguageSyntaxKind.Table -> "lang-tok-table"
-        | _ -> "lang-tok-ident"
-
-    /// Print a code snippet into syntax-highlighted HTML from its token stream over L(Sigma) (ADR-0143).
-    let printHighlightedHtml (alphabet: LanguageAlphabet) (languageLabel: string) (cssLanguageClass: string) (code: string) : string =
-        let trimmed = code.Trim('\r', '\n')
-        let encodedLabel = Net.WebUtility.HtmlEncode languageLabel
-        let encodedCss = Net.WebUtility.HtmlEncode cssLanguageClass
-        let header = $"<div class=\"lang-fenced-block lang-code-{encodedCss}\" data-testid=\"lang-fenced-{encodedCss}\"><div class=\"lang-code-header\"><span class=\"lang-code-lang\">{encodedLabel}</span></div><pre class=\"lang-pre\"><code class=\"language-{encodedCss}\">"
-        let footer = "</code></pre></div>"
-        if String.IsNullOrWhiteSpace trimmed then
-            header + footer
-        else
-            try
-                let allTokens = Lexer.tokenize alphabet trimmed |> Array.ofSeq
-                let sb = StringBuilder(header)
-                for idx in 0 .. allTokens.Length - 1 do
-                    let tok = allTokens.[idx]
-                    match tok.Kind with
-                    | TokenKind.Eof -> ()
-                    | TokenKind.Newline -> sb.Append('\n') |> ignore
-                    | _ ->
-                        if idx > 0 then
-                            let prev = allTokens.[idx - 1]
-                            if prev.Kind <> TokenKind.Newline then
-                                let prevEnd = prev.Start + prev.Length
-                                let gap = max 0 (tok.Start - prevEnd)
-                                if gap > 0 then
-                                    sb.Append(System.String(' ', gap)) |> ignore
-                        let st = SyntaxTokenClassifier.toSyntaxToken alphabet trimmed allTokens idx tok
-                        let css = syntaxKindCssClass st.Kind
-                        let encoded = Net.WebUtility.HtmlEncode st.Text
-                        sb.Append($"<span class=\"{css}\">{encoded}</span>") |> ignore
-                sb.Append(footer) |> ignore
-                sb.ToString()
-            with _ ->
-                header + Net.WebUtility.HtmlEncode trimmed + footer
 
     /// The round-trip law (ADR-0128 §2): printed text reparses to the same type
     /// definitions — structural equality on every member. Broken law = printer bug.

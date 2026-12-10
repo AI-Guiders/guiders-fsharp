@@ -104,8 +104,17 @@ module Construct =
                             $"{decl.Name} table attribute '{k}' is not one of: {vocabularyList}.")
                     )
 
-    let apply (decl: Declaration<'Row>) (form: ConstructForm) : unit =
-        let maps =
+    let private mergeDefaults (defaults: Map<string, string>) (row: Map<string, string>) : Map<string, string> =
+        if defaults.IsEmpty then
+            row
+        else
+            let mutable merged = defaults
+            for KeyValue(k, v) in row do
+                merged <- merged |> Map.add k v
+            merged
+
+    let private applyWithDefaults (defaults: Map<string, string>) (decl: Declaration<'Row>) (form: ConstructForm) : unit =
+        let rawMaps =
             match form with
             | ConstructForm.TableForm rows ->
                 tableCellsToMaps decl.Name rows
@@ -116,19 +125,20 @@ module Construct =
                         for kv in properties do
                             yield kv.Key, kv.Value
                     }
-
                 [ bindingsToMap combined ]
             | ConstructForm.DottedForm instances ->
                 instances
-                |> List.map (fun (idAttr, pairs) ->
-                    bindingsToMap pairs |> fun m -> if String.IsNullOrWhiteSpace idAttr then m else m)
+                |> List.map (fun (_, pairs) -> bindingsToMap pairs)
             | ConstructForm.LineForm bindings ->
                 [ bindingsToMap bindings ]
 
+        let maps = rawMaps |> List.map (mergeDefaults defaults)
         validateVocabulary decl maps
-
         for m in maps do
             decl.CellsToRow m |> decl.ConstructRow
+
+    let apply (decl: Declaration<'Row>) (form: ConstructForm) : unit =
+        applyWithDefaults Map.empty decl form
 
     let private isKeyHeader (cell: string) =
         match cell.Trim().ToLowerInvariant() with
@@ -255,6 +265,50 @@ module Construct =
         =
         tryFromAstDottedWithPrefixes decl kindPrefix Set.empty idAttribute members
 
+    let private updateDefaultsFromWith (current: Map<string, string>) (block: BlockDeclarationSyntax) : Map<string, string> =
+        let mutable next = current
+        for m in block.Members do
+            match m with
+            | SurfaceAstNode.PropertyAssignment p ->
+                let k = p.Key.Trim().ToLowerInvariant()
+                match p.Value with
+                | PropertyValueSyntax.BracketList [||] ->
+                    next <- next |> Map.remove k
+                | PropertyValueSyntax.BracketList items
+                | PropertyValueSyntax.CommaList items ->
+                    let joined =
+                        items
+                        |> Array.map (fun it -> unquote it.Text)
+                        |> Array.filter (fun s -> not (String.IsNullOrWhiteSpace s))
+                        |> fun xs -> String.Join(", ", xs)
+                    if isUnset joined then next <- next |> Map.remove k
+                    else next <- next |> Map.add k joined
+                | PropertyValueSyntax.StringLiteral s ->
+                    if isUnset s then next <- next |> Map.remove k
+                    else next <- next |> Map.add k (s.Trim())
+                | _ ->
+                    let v = unquote p.ValueText
+                    if isUnset v then next <- next |> Map.remove k
+                    else next <- next |> Map.add k v
+            | _ -> ()
+        next
+
+    let private isRepeatOrNewHeader (allowed: HashSet<string>) (activeHeaders: string[] option) (cells: string[]) : bool =
+        if cells.Length = 0 then
+            false
+        else
+            let cleaned = cells |> Array.map (fun c -> c.Trim().ToLowerInvariant())
+            match activeHeaders with
+            | None -> true
+            | Some prev ->
+                let sameAsPrev =
+                    cleaned.Length = prev.Length
+                    && Array.forall2 (fun a b -> a = b) cleaned prev
+                let allInVocabMulti =
+                    cleaned.Length > 1
+                    && cleaned |> Array.forall (fun c -> c.Length > 0 && allowed.Contains c)
+                sameAsPrev || allInVocabMulti
+
     let projectAstWithLines
         (decl: Declaration<'Row>)
         (blockKeyword: string option)
@@ -263,37 +317,119 @@ module Construct =
         (members: SurfaceAstNode[])
         : unit
         =
-        match tryFromAstTable members with
-        | Some tableForm -> apply decl tableForm
-        | None -> ()
+        let hasWith =
+            members
+            |> Array.exists (function
+                | SurfaceAstNode.BlockDeclaration b when eqCI b.Opener.Keyword "with" -> true
+                | _ -> false)
 
-        match blockKeyword with
-        | None -> ()
-        | Some kw ->
+        if not hasWith then
+            match tryFromAstTable members with
+            | Some tableForm -> apply decl tableForm
+            | None -> ()
+
+            match blockKeyword with
+            | None -> ()
+            | Some kw ->
+                for m in members do
+                    match m with
+                    | SurfaceAstNode.BlockDeclaration b ->
+                        match b.Opener with
+                        | BlockOpener.Named(bkw, itemId) when eqCI bkw kw ->
+                            let header =
+                                if String.IsNullOrWhiteSpace idAttribute then [] else [ idAttribute, itemId ]
+                            apply decl (fromAstBlock header b)
+                        | BlockOpener.Anonymous bkw when eqCI bkw kw ->
+                            apply decl (fromAstBlock [] b)
+                        | _ -> ()
+                    | _ -> ()
+
+            match tryFromAstDotted decl blockKeyword idAttribute members with
+            | Some dottedForm -> apply decl dottedForm
+            | None -> ()
+
+            match tryProjectLine with
+            | None -> ()
+            | Some lineProjector ->
+                for m in members do
+                    match lineProjector m with
+                    | Some bindings -> apply decl (ConstructForm.LineForm bindings)
+                    | None -> ()
+        else
+            let allowed = HashSet<string>(decl.Vocabulary, StringComparer.OrdinalIgnoreCase)
+            let mutable activeDefaults = Map.empty<string, string>
+            let mutable activeHeaders : string[] option = None
+            let pendingTableRows = ResizeArray<string[]>()
+
+            let flushTableRows () =
+                if pendingTableRows.Count > 0 then
+                    let rows = Seq.toList pendingTableRows
+                    pendingTableRows.Clear()
+                    let mutable sawData = false
+                    let maps = ResizeArray<Map<string, string>>()
+
+                    for cells in rows do
+                        if TableLiteral.isSeparator cells then
+                            ()
+                        elif isRepeatOrNewHeader allowed activeHeaders cells then
+                            activeHeaders <- Some(cells |> Array.map (fun c -> c.Trim().ToLowerInvariant()))
+                        else
+                            match activeHeaders with
+                            | None ->
+                                activeHeaders <- Some(cells |> Array.map (fun c -> c.Trim().ToLowerInvariant()))
+                            | Some keys ->
+                                sawData <- true
+                                let rowMap =
+                                    [ for i in 0 .. (min (cells.Length - 1) (keys.Length - 1)) do
+                                        if keys.[i].Length > 0 && not (isUnset cells.[i]) then
+                                            yield keys.[i], cells.[i].Trim() ]
+                                    |> Map.ofList
+                                    |> mergeDefaults activeDefaults
+                                maps.Add rowMap
+
+                    if not sawData && maps.Count = 0 then
+                        raise (LanguageTableStructureException(decl.Name, $"{decl.Name} table requires at least one row after the header."))
+
+                    let listMaps = List.ofSeq maps
+                    validateVocabulary decl listMaps
+                    for m in listMaps do
+                        decl.CellsToRow m |> decl.ConstructRow
+
             for m in members do
                 match m with
+                | SurfaceAstNode.BlockDeclaration b when eqCI b.Opener.Keyword "with" ->
+                    flushTableRows ()
+                    activeDefaults <- updateDefaultsFromWith activeDefaults b
+                | SurfaceAstNode.TableRowDeclaration r ->
+                    pendingTableRows.Add r.Cells
                 | SurfaceAstNode.BlockDeclaration b ->
-                    match b.Opener with
-                    | BlockOpener.Named(bkw, itemId) when eqCI bkw kw ->
-                        let header =
-                            if String.IsNullOrWhiteSpace idAttribute then [] else [ idAttribute, itemId ]
-                        apply decl (fromAstBlock header b)
-                    | BlockOpener.Anonymous bkw when eqCI bkw kw ->
-                        apply decl (fromAstBlock [] b)
-                    | _ -> ()
-                | _ -> ()
+                    match blockKeyword with
+                    | Some kw ->
+                        match b.Opener with
+                        | BlockOpener.Named(bkw, itemId) when eqCI bkw kw ->
+                            flushTableRows ()
+                            let header =
+                                if String.IsNullOrWhiteSpace idAttribute then [] else [ idAttribute, itemId ]
+                            applyWithDefaults activeDefaults decl (fromAstBlock header b)
+                        | BlockOpener.Anonymous bkw when eqCI bkw kw ->
+                            flushTableRows ()
+                            applyWithDefaults activeDefaults decl (fromAstBlock [] b)
+                        | _ -> ()
+                    | None -> ()
+                | _ ->
+                    match tryProjectLine with
+                    | Some lineProjector ->
+                        match lineProjector m with
+                        | Some bindings ->
+                            flushTableRows ()
+                            applyWithDefaults activeDefaults decl (ConstructForm.LineForm bindings)
+                        | None -> ()
+                    | None -> ()
 
-        match tryFromAstDotted decl blockKeyword idAttribute members with
-        | Some dottedForm -> apply decl dottedForm
-        | None -> ()
-
-        match tryProjectLine with
-        | None -> ()
-        | Some lineProjector ->
-            for m in members do
-                match lineProjector m with
-                | Some bindings -> apply decl (ConstructForm.LineForm bindings)
-                | None -> ()
+            flushTableRows ()
+            match tryFromAstDotted decl blockKeyword idAttribute members with
+            | Some dottedForm -> applyWithDefaults activeDefaults decl dottedForm
+            | None -> ()
 
     let projectAst
         (decl: Declaration<'Row>)

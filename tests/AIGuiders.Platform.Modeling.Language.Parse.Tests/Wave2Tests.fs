@@ -83,3 +83,39 @@ module Wave2Tests =
         let dupReader = ParserUtilities.createReader TestAlphabets.miniDash "aliases\n| short | target |\n| a | x |\n| a | y |\nend aliases\n"
         dupReader.ExpectKeyword "aliases"
         Assert.Throws<LanguageParseException>(fun () -> AliasBlockParser.parse dupReader |> ignore) |> ignore
+
+    [<Fact>]
+    let ``Construct applies scoped 'with' defaults across tables and blocks`` () =
+        let alphaWith =
+            { TestAlphabets.miniGdl with
+                AnonymousBlockKeywords = TestAlphabets.miniGdl.AnonymousBlockKeywords |> Set.add "with" }
+            |> Lexing.LanguageAlphabet.normalize
+
+        let text =
+            "module topology with_demo\n"
+            + "with\n    target = main\n    weight = 10\nend with\n"
+            + "| id |\n| r1 |\n"
+            + "with\n    weight = 25\nend with\n"
+            + "| r2 |\n"
+            + "route r3\nend route r3\n"
+            + "end topology\n"
+
+        let sink = ResizeArray<RouteItem>()
+        let decl : Construct.Declaration<RouteItem> =
+            { Name = "route"
+              Vocabulary = [ "id"; "target"; "weight" ]
+              CellsToRow = fun m ->
+                  { Id = Construct.requireCell m "route" "<row>" "id"
+                    Target = Construct.tryCell m "target" |> Option.defaultValue ""
+                    Weight = Construct.tryCell m "weight" |> Construct.tryParseInt |> Option.defaultValue 0 }
+              ConstructRow = sink.Add }
+
+        UnitGrammar.parseUnit alphaWith "topology" (fun env ->
+            Construct.projectAst decl (Some "route") "id" env.Body) text
+
+        let actual = sink |> Seq.toList
+        Assert.Equal<RouteItem list>(
+            [ { Id = "r1"; Target = "main"; Weight = 10 }
+              { Id = "r2"; Target = "main"; Weight = 25 }
+              { Id = "r3"; Target = "main"; Weight = 25 } ],
+            actual)

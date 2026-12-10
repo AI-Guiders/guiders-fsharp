@@ -37,13 +37,13 @@ Text ──► Lexer (1 проход слева) ──► SurfaceAstNode / Pars
 ```
 
 ### Ключевые контракты и точки расширения
-- **Параметризация языка ($\Sigma$):** `Lexing/LanguageAlphabet.fs` — расширения файлов (`UnitFileExtensions`, `ProjectFileExtensions`), ключевые слова входа проекта (`EntryKeywords`), модули/блоки, операторы и субграмматики (`SubgrammarRegistry`), манифест юнитов/импортов (`UnitManifest`), подключаемые литералы (`PrefixLiteralClassifier`, `IdentLiteralClassifier`).
+- **Параметризация языка ($\Sigma$) и самоописание на самом языке:** `Lexing/LanguageAlphabet.fs` + `Project/LanguageDefinition.fs` (`module language <name>` с блоками `extensions`, `literals`, `keywords`, `units`, `blocks`, `aliases`, `operators`, `subgrammars`, без F#-лямбд) + общий DRY-сахар `with ... end with` в `Construct.fs` — расширения файлов (`UnitFileExtensions`, `ProjectFileExtensions`), ключевые слова входа (`EntryKeywords`), модули/блоки, шаблоны алиасов (`HeaderRule`), триггеры однострочных заголовков (`BodylessBlockTriggers`), операторы и субграмматики (`SubgrammarRegistry`), манифест юнитов/импортов (`UnitManifest`), подключаемые литералы (`PrefixLiteralClassifier`, `IdentLiteralClassifier`).
 - **Плагины проекции и валидации блоков:** `Document/UnitProjector.fs` (`UnitProjectorRegistry`) — ядро поставляет `UnitProjectorRegistry.core` (`registry`, `texts`, `types`, `flow` + валидатор `ports`); новые домены/субграмматики подключаются через `WithPlugin` / `WithBlockValidator` без изменения компилятора.
 - **Типизированные ссылки и графы:**
   - `Syntax/LanguageObjectRef.fs` (`LanguageObjectKind` + `DotSyntax`, case-insensitive `CustomEquality`/`CustomComparison`),
   - `Core/WiringGraph.fs` и `Document/WiringGraphBuilder.fs` (`Nodes: IReadOnlyDictionary<LanguageObjectRef, WiringNode>`, `From/To: LanguageObjectRef`, `FromPort/ToPort: DotSyntax option`, `Scope: LanguageObjectRef option`),
   - `Core/DataFlowGraph.fs` и `DataFlow/FlowGraphProjector.fs` (`FlowGraph.typeCheck` → `DFLOW001..DFLOW004`).
-- **Синтаксис и IDE-мост:** `Syntax/GrammarGraph.fs` (`expectedAt`, `diagnoseStatementTokens`, `GrammarConfig`), `LanguageServerBridge.fs` (диагностики, символы, автокомплит в контрактах `Modeling.Language`), `Formatting/BlockFormatter.fs` и `Syntax/AstPrinter.fs` (`synthesizeTypesUnit`, `mergeTypeIntoUnit`, `roundTripHolds`, `printHighlightedHtml`).
+- **Синтаксис и IDE-мост:** `Syntax/GrammarGraph.fs` (`expectedAt`, `diagnoseStatementTokens`, `GrammarConfig`), `LanguageServerBridge.fs` (диагностики, символы, автокомплит в контрактах `Modeling.Language`), `Formatting/BlockFormatter.fs` и `Syntax/AstPrinter.fs` (`synthesizeTypesUnit`, `mergeTypeIntoUnit`, `roundTripHolds`).
 - **Встроенный нейтральный stdlib:** `stdlib/**/*.lang` (`rules`, `texts`, `operators`, `core_units`, `types/time.lang`) + `Core/CoreStdlib.fs` + `ILanguageWorkspaceSource` (`Core/LanguageWorkspaceSource.fs`).
 
 ---

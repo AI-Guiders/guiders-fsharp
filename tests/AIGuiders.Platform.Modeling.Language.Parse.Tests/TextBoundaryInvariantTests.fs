@@ -49,6 +49,10 @@ type TextBoundaryInvariantTests() =
            Regex(@"\bChrome\b")
            Regex(@"\bdox-fenced\b")
            Regex(@"\bdox-code\b")
+           Regex(@"\bHtmlEncode\b")
+           Regex(@"\bWebUtility\b")
+           Regex(@"<div\b")
+           Regex(@"<span\b")
            Regex(@"\bparseFilterPlacementList\b")
            Regex(@"\btryReadLayoutRef\b") |]
 
