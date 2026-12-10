@@ -182,3 +182,17 @@ module Wave3Tests =
             "module types t_dt\ntype DateTime\n    string WrongField\nend type DateTime\nend types\n"
         let resDt = LanguageCompiler.compileUnit TestAlphabets.miniGdl UnitProjectorRegistry.core badDateTime
         Assert.Contains(resDt.Diagnostics, fun d -> d.Diagnostic.Code = Some "LP019")
+
+        // Nested blocks with flow arrows propagate edges with block Scope into WiringGraph
+        let nestedAlpha =
+            { TestAlphabets.miniGdl with
+                AnonymousBlockKeywords = TestAlphabets.miniGdl.AnonymousBlockKeywords |> Set.add "rules" }
+            |> Lexing.LanguageAlphabet.normalize
+        let nestedArrows =
+            "module topology nested_edges\nrules\n    a -> b\nend rules\nend topology\n"
+        let resNested = LanguageCompiler.compileUnit nestedAlpha UnitProjectorRegistry.core nestedArrows
+        Assert.Empty(resNested.Diagnostics)
+        let rulesScope = Some(LanguageObjectRef.ofKindAndId (LanguageObjectKind.Block "rules") "rules")
+        Assert.Contains(
+            resNested.WiringGraph.Edges,
+            fun e -> e.Kind = WiringEdgeKind.Flow && e.From = LanguageObjectRef.ofId "a" && e.To = LanguageObjectRef.ofId "b" && e.Scope = rulesScope)

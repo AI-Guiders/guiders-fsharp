@@ -118,6 +118,45 @@ module WiringGraphBuilder =
                 | Some(:? FlowGraph as fg) -> fg.Edges.Length > 0
                 | _ -> false
 
+            let rec walkContainer
+                (parentRefOpt: LanguageObjectRef option)
+                (currentScope: LanguageObjectRef option)
+                (view: UnitGrammar.ContainerView)
+                =
+                for (blk: BlockDeclarationSyntax) in view.Blocks do
+                    let blkRefOpt, nextScope =
+                        match blk.Opener.Identifier with
+                        | Some bid ->
+                            let blkRef = LanguageObjectRef.ofKindAndId (LanguageObjectKind.Block blk.Opener.Keyword) bid
+                            addNode nodes blkRef (WiringNodeKind.BlockNode blk.Opener.Keyword) currentScope
+                            parentRefOpt
+                            |> Option.iter (fun parentRef ->
+                                edges.Add
+                                    { From = parentRef
+                                      FromPort = None
+                                      To = blkRef
+                                      ToPort = None
+                                      Kind = WiringEdgeKind.Route
+                                      Scope = currentScope })
+                            Some blkRef, Some blkRef
+                        | None ->
+                            let anonScope = LanguageObjectRef.ofKindAndId (LanguageObjectKind.Block blk.Opener.Keyword) blk.Opener.Keyword
+                            parentRefOpt, Some anonScope
+
+                    walkContainer blkRefOpt nextScope (UnitGrammar.view blk.Members)
+
+                if not hasProjectedFlowGraph then
+                    for (link: FlowLinkSyntax) in view.FlowLinks do
+                        let fromRef = resolveOrAddNode nodes None WiringNodeKind.Slot link.FromPath currentScope
+                        let toRef = resolveOrAddNode nodes None WiringNodeKind.Slot link.ToPath currentScope
+                        edges.Add
+                            { From = fromRef
+                              FromPort = link.FromPort |> Option.map DotSyntax.parse
+                              To = toRef
+                              ToPort = link.ToPort |> Option.map DotSyntax.parse
+                              Kind = WiringEdgeKind.Flow
+                              Scope = currentScope }
+
             match envOpt with
             | Some env ->
                 for (imp: ImportDeclarationSyntax) in env.Imports do
@@ -135,33 +174,7 @@ module WiringGraphBuilder =
                           Kind = WiringEdgeKind.Reference
                           Scope = modRefOpt }
 
-                for (blk: BlockDeclarationSyntax) in env.View.Blocks do
-                    match blk.Opener.Identifier with
-                    | Some bid ->
-                        let blkRef = LanguageObjectRef.ofKindAndId (LanguageObjectKind.Block blk.Opener.Keyword) bid
-                        addNode nodes blkRef (WiringNodeKind.BlockNode blk.Opener.Keyword) modRefOpt
-                        modRefOpt
-                        |> Option.iter (fun modRef ->
-                            edges.Add
-                                { From = modRef
-                                  FromPort = None
-                                  To = blkRef
-                                  ToPort = None
-                                  Kind = WiringEdgeKind.Route
-                                  Scope = modRefOpt })
-                    | None -> ()
-
-                if not hasProjectedFlowGraph then
-                    for (link: FlowLinkSyntax) in env.View.FlowLinks do
-                        let fromRef = resolveOrAddNode nodes None WiringNodeKind.Slot link.FromPath modRefOpt
-                        let toRef = resolveOrAddNode nodes None WiringNodeKind.Slot link.ToPath modRefOpt
-                        edges.Add
-                            { From = fromRef
-                              FromPort = link.FromPort |> Option.map DotSyntax.parse
-                              To = toRef
-                              ToPort = link.ToPort |> Option.map DotSyntax.parse
-                              Kind = WiringEdgeKind.Flow
-                              Scope = modRefOpt }
+                walkContainer modRefOpt modRefOpt env.View
             | None -> ()
 
             match payloadOpt with
