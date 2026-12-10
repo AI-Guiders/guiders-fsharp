@@ -3,9 +3,11 @@ namespace AIGuiders.Platform.Modeling.Language.Parse.Tests
 open System
 open System.IO
 open Xunit
+open AIGuiders.Platform.Modeling.Core.Identity
 open AIGuiders.Platform.Modeling.Language.Parse
 open AIGuiders.Platform.Modeling.Language.Parse.Core
 open AIGuiders.Platform.Modeling.Language.Parse.Document
+open AIGuiders.Platform.Modeling.Language.Parse.Project
 open AIGuiders.Platform.Modeling.Language.Parse.Syntax
 
 /// Compiler-level fixture tests for Wave 3 + embedded core stdlib (compile -> assert absence/presence of diagnostics).
@@ -196,3 +198,63 @@ module Wave3Tests =
         Assert.Contains(
             resNested.WiringGraph.Edges,
             fun e -> e.Kind = WiringEdgeKind.Flow && e.From = LanguageObjectRef.ofId "a" && e.To = LanguageObjectRef.ofId "b" && e.Scope = rulesScope)
+
+    [<Fact>]
+    let ``AstPrinter synthesizes namespace, import, table, flow link, and bracket list with round-trip`` () =
+        let alpha = LanguageDefinition.parse (TestAlphabets.readFixture (Path.Combine("arch-rt", "arch_rt.lang")))
+        let mutable counter = 0L
+        let nextId () =
+            counter <- counter + 1L
+            NodeId.mint (NumericId.ofCounter counter)
+
+        let headers = [| "id"; "pattern" |]
+        let layersBlk =
+            AstPrinter.synthesizeBlock
+                alpha
+                nextId
+                (BlockOpener.Anonymous "layers")
+                [| AstPrinter.synthesizeTableHeader nextId headers
+                   AstPrinter.synthesizeTableRow nextId headers [| "core"; "Sample.Core" |] |]
+                true
+        let allowBlk =
+            AstPrinter.synthesizeBlock
+                alpha
+                nextId
+                (BlockOpener.Anonymous "allow")
+                [| AstPrinter.synthesizeFlowLink alpha nextId "app" "core" |]
+                true
+        let invBlk =
+            AstPrinter.synthesizeBlock
+                alpha
+                nextId
+                (BlockOpener.Anonymous "invariants")
+                [| AstPrinter.synthesizeIdentProperty nextId "default" "allow"
+                   AstPrinter.synthesizeBracketListProperty nextId "no_cycles" [| "core"; "app" |] false |]
+                true
+        let modNode =
+            AstPrinter.synthesizeModule
+                alpha
+                nextId
+                "system"
+                "rt_sys"
+                [| AstPrinter.synthesizeNamespace alpha nextId "Sample.Arch"
+                   AstPrinter.synthesizeImport alpha nextId (Some "architectures") "Sample.Base" None
+                   AstPrinter.synthesizeBlankLine nextId
+                   layersBlk
+                   allowBlk
+                   invBlk
+                   AstPrinter.synthesizeEndBlock alpha nextId "system" None |]
+        let unitNode = AstPrinter.synthesizeCompilationUnit nextId [| modNode |]
+        let printed = AstPrinter.print unitNode Formatting.FormatOptions.defaultOptions
+
+        let opts = { LanguageCompileOptions.defaultFor alpha with IncludeStdlib = false }
+        let baseSpec = TestAlphabets.readFixture (Path.Combine("arch-rt", "base.as"))
+        let compiled =
+            LanguageCompiler.compileInMemory
+                alpha
+                UnitProjectorRegistry.core
+                opts
+                [ ("base.as", baseSpec); ("rt_sys.as", printed) ]
+        Assert.Empty(compiled.Diagnostics |> Seq.filter (fun d -> d.Diagnostic.Severity = LanguageDiagnosticSeverity.Error))
+        let reparsed = SurfaceSyntax.parseWithGrammars (Wave2LineGrammars.standard alpha.ControlKeywords) alpha printed
+        Assert.Equal(SurfaceAst.outline unitNode, SurfaceAst.outline reparsed.Root)

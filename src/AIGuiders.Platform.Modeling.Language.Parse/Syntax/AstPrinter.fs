@@ -284,6 +284,184 @@ module AstPrinter =
     let printTypesUnit (unit: SurfaceAstNode) (_ns: string option) : string =
         print unit FormatOptions.defaultOptions
 
+    let dotTok () : SyntaxToken =
+        mkToken LanguageSyntaxKind.Punctuation TokenKind.Dot None "." "."
+
+    let commaTok () : SyntaxToken =
+        mkToken LanguageSyntaxKind.Punctuation TokenKind.Comma None "," ","
+
+    let lbracketTok () : SyntaxToken =
+        mkToken LanguageSyntaxKind.Punctuation TokenKind.LBracket None "[" "["
+
+    let rbracketTok () : SyntaxToken =
+        mkToken LanguageSyntaxKind.Punctuation TokenKind.RBracket None "]" "]"
+
+    let dottedTokens (dotted: string) : SyntaxToken[] =
+        let parts = dotted.Split('.', StringSplitOptions.RemoveEmptyEntries)
+        if parts.Length = 0 then [||]
+        else
+            [| for i in 0 .. parts.Length - 1 do
+                   if i > 0 then
+                       yield dotTok ()
+                   yield ident (parts.[i].Trim()) |]
+
+    let resolveFlowArrowSyntax (alphabet: LanguageAlphabet) : string =
+        alphabet.Subgrammars.Operators
+        |> Array.tryFind (fun op ->
+            op.Kind = OperatorManifestKind.Composite
+            && (op.Id.Contains("flow", StringComparison.OrdinalIgnoreCase)
+                || op.Syntax.Trim().EndsWith(">", StringComparison.Ordinal)))
+        |> Option.map (fun op -> op.Syntax.Trim())
+        |> Option.filter (fun s -> not (String.IsNullOrWhiteSpace s))
+        |> Option.defaultValue "->"
+
+    let synthesizeBlankLine (nextId: unit -> NodeId) : SurfaceAstNode =
+        blankLine nextId
+
+    let synthesizeDocComment (nextId: unit -> NodeId) (text: string) : SurfaceAstNode =
+        let trimmed = text.Trim()
+        let full = if trimmed.StartsWith("///", StringComparison.Ordinal) then trimmed else $"/// {trimmed}"
+        SurfaceAstNode.Line
+            { Id = nextId ()
+              Span = emptySpan
+              Tokens = [| mkToken LanguageSyntaxKind.Comment TokenKind.DocComment None full trimmed |] }
+
+    let synthesizeCompilationUnit (nextId: unit -> NodeId) (members: SurfaceAstNode[]) : SurfaceAstNode =
+        SurfaceAstNode.CompilationUnit
+            { Id = nextId ()
+              Span = emptySpan
+              Members = members }
+
+    let synthesizeNamespace (alphabet: LanguageAlphabet) (nextId: unit -> NodeId) (ns: string) : SurfaceAstNode =
+        let trimmed = ns.Trim()
+        let tokens = Array.concat [ [| keyword alphabet "namespace" |]; dottedTokens trimmed ]
+        SurfaceAstNode.ClauseDeclaration
+            { Id = nextId ()
+              Span = emptySpan
+              Kind = ClauseKind.NamespaceClause trimmed
+              Tokens = tokens }
+
+    let synthesizeImport
+        (alphabet: LanguageAlphabet)
+        (nextId: unit -> NodeId)
+        (kindOpt: string option)
+        (targetNamespace: string)
+        (aliasOpt: string option)
+        : SurfaceAstNode =
+        let trimmedTarget = targetNamespace.Trim()
+        let cleanKind = kindOpt |> Option.filter (fun k -> not (String.IsNullOrWhiteSpace k))
+        let cleanAlias = aliasOpt |> Option.filter (fun a -> not (String.IsNullOrWhiteSpace a))
+        let kindToks =
+            match cleanKind with
+            | Some k -> [| ident (k.Trim()) |]
+            | None -> [||]
+        let aliasToks =
+            match cleanAlias with
+            | Some a -> [| eqTok (); ident (a.Trim()) |]
+            | None -> [||]
+        let tokens =
+            Array.concat
+                [ [| keyword alphabet "import" |]
+                  kindToks
+                  [| keyword alphabet "from" |]
+                  dottedTokens trimmedTarget
+                  aliasToks ]
+        SurfaceAstNode.ImportDeclaration
+            { Id = nextId ()
+              Span = emptySpan
+              Keyword = "import"
+              Kind = cleanKind
+              ImportDef = None
+              TargetPath = DotSyntax.parse trimmedTarget
+              Target = trimmedTarget
+              Alias = cleanAlias
+              Tokens = tokens }
+
+    let synthesizeFlowLink
+        (alphabet: LanguageAlphabet)
+        (nextId: unit -> NodeId)
+        (fromNode: string)
+        (toNode: string)
+        : SurfaceAstNode =
+        let arrowText = resolveFlowArrowSyntax alphabet
+        let arrowTok = mkToken LanguageSyntaxKind.Punctuation TokenKind.FlowArrow None arrowText arrowText
+        let fromTrimmed = fromNode.Trim()
+        let toTrimmed = toNode.Trim()
+        let tokens = Array.concat [ dottedTokens fromTrimmed; [| arrowTok |]; dottedTokens toTrimmed ]
+        SurfaceAstNode.FlowLinkDeclaration
+            { Id = nextId ()
+              Span = emptySpan
+              Source = FlowEndpointSyntax.create fromTrimmed None
+              Target = FlowEndpointSyntax.create toTrimmed None
+              FromPath = DotSyntax.parse fromTrimmed
+              FromNode = fromTrimmed
+              FromPort = None
+              ToPath = DotSyntax.parse toTrimmed
+              ToNode = toTrimmed
+              ToPort = None
+              Tokens = tokens }
+
+    let private formatPipeTableLine (cells: string[]) : string =
+        let joined = cells |> Array.map (fun c -> c.Trim()) |> String.concat " | "
+        $"| {joined} |"
+
+    let synthesizeTableHeader (nextId: unit -> NodeId) (columns: string[]) : SurfaceAstNode =
+        let trimmed = columns |> Array.map (fun c -> c.Trim())
+        let line = formatPipeTableLine trimmed
+        SurfaceAstNode.TableRowDeclaration
+            { Id = nextId ()
+              Span = emptySpan
+              Kind = TableRowKind.Header trimmed
+              Cells = trimmed
+              Tokens = [| mkToken LanguageSyntaxKind.Table TokenKind.TableRow None line line |] }
+
+    let synthesizeTableRow (nextId: unit -> NodeId) (headers: string[]) (cells: string[]) : SurfaceAstNode =
+        let trimmed = cells |> Array.map (fun c -> c.Trim())
+        let attrs =
+            [ for i in 0 .. (min (trimmed.Length - 1) (headers.Length - 1)) do
+                  let key = headers.[i].Trim().ToLowerInvariant()
+                  let v = trimmed.[i]
+                  if key.Length > 0 && v.Length > 0 && v <> "-" then
+                      yield key, v ]
+            |> Map.ofList
+        let line = formatPipeTableLine trimmed
+        SurfaceAstNode.TableRowDeclaration
+            { Id = nextId ()
+              Span = emptySpan
+              Kind = TableRowKind.Row attrs
+              Cells = trimmed
+              Tokens = [| mkToken LanguageSyntaxKind.Table TokenKind.TableRow None line line |] }
+
+    let synthesizeStringProperty (nextId: unit -> NodeId) (key: string) (value: string) : SurfaceAstNode =
+        synthesizeProperty nextId key [| stringLit value |] (PropertyValueSyntax.StringLiteral value)
+
+    let synthesizeIdentProperty (nextId: unit -> NodeId) (key: string) (value: string) : SurfaceAstNode =
+        let trimmed = value.Trim()
+        synthesizeProperty nextId key (dottedTokens trimmed) (PropertyValueSyntax.Member(DotSyntax.parse trimmed))
+
+    let synthesizeBracketListProperty
+        (nextId: unit -> NodeId)
+        (key: string)
+        (items: string[])
+        (quoteItems: bool)
+        : SurfaceAstNode =
+        let valNodes =
+            items
+            |> Array.map (fun item ->
+                if quoteItems then PropertyValueSyntax.StringLiteral item
+                else PropertyValueSyntax.Member(DotSyntax.parse (item.Trim())))
+        let valTokens =
+            [| yield lbracketTok ()
+               for i in 0 .. items.Length - 1 do
+                   if i > 0 then
+                       yield commaTok ()
+                   if quoteItems then
+                       yield stringLit items.[i]
+                   else
+                       yield! dottedTokens (items.[i].Trim())
+               yield rbracketTok () |]
+        synthesizeProperty nextId key valTokens (PropertyValueSyntax.BracketList valNodes)
+
     /// The round-trip law (ADR-0128 §2): printed text reparses to the same type
     /// definitions — structural equality on every member. Broken law = printer bug.
     let roundTripHolds (alphabet: LanguageAlphabet) (moduleId: string) (definitions: RowTypeDef array) : bool =
