@@ -1,9 +1,0 @@
-module texts mini_dash_rules_en
-namespace MiniDash.Stdlib.Texts
-
-language = "en-US"
-
-| target                                    | label                                                        |
-| rule.ExtraEndBlock                        | unexpected end block                                         |
-| rule.UnresolvedImportOrReference.row_type | Row type '{0}' is not defined in the document catalog.       |
-| rule.flow.unfiltered                      | Flow '{0}' has no bound filters.                             |

@@ -1,9 +1,0 @@
-module registry units
-namespace MiniGdl.Stdlib.Units
-
-| unit     | import_as  | role        |
-| deck     | decks      | root        |
-| catalog  | catalogs   | declaration |
-| topology | topologies | declaration |
-| types    | types      | declaration |
-| registry | registries | declaration |

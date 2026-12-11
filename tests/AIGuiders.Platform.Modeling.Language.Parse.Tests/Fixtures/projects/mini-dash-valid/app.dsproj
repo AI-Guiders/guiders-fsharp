@@ -1,4 +1,0 @@
-module project mini_dash_app
-namespace MiniDash.Sample
-
-source_roots = [ "." ]

@@ -1,8 +1,0 @@
-module topology routes_dotted
-namespace MiniGdl.Constructs
-
-open.target = "editor"
-open.weight = 10
-reload.target = "compiler"
-reload.weight = 20
-end topology

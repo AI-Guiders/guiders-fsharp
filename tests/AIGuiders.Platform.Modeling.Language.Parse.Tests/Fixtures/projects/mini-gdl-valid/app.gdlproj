@@ -1,4 +1,0 @@
-module project mini_gdl_app
-namespace MiniGdl.Sample
-
-files = [ "types.gdl", "topology.gdl" ]

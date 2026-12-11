@@ -1,7 +1,0 @@
-module registry operators
-namespace MiniDash.Stdlib.Subgrammars
-
-| id         | syntax | composition         | kind      | scopes       |
-| flow_arrow | ->     | minus + greater     | composite | flow, card   |
-| empty_cell | []     | lbracket + rbracket | composite | layout, grid |
-| dot_dot    | ..     | dot + dot           | composite | filter       |

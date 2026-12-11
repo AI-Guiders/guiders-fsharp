@@ -1,8 +1,0 @@
-module registry core_units
-namespace Language.Stdlib.Units
-
-| unit     | import_as  | role        |
-| registry | registries | declaration |
-| texts    | texts      | declaration |
-| types    | types      | declaration |
-| project  | -          | root        |

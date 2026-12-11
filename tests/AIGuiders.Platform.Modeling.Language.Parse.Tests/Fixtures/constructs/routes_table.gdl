@@ -1,7 +1,0 @@
-module topology routes_table
-namespace MiniGdl.Constructs
-
-| id     | target   | weight |
-| open   | editor   | 10     |
-| reload | compiler | 20     |
-end topology
