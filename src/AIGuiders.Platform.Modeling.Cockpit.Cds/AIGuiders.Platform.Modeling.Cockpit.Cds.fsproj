@@ -9,5 +9,9 @@
   <ItemGroup>
     <Compile Include="CdsTypes.fs" />
     <Compile Include="CdsRouting.fs" />
+    <Compile Include="DisplayCatalog.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\AIGuiders.Platform.Modeling.Gdl.Presentation\AIGuiders.Platform.Modeling.Gdl.Presentation.fsproj" />
   </ItemGroup>
 </Project>

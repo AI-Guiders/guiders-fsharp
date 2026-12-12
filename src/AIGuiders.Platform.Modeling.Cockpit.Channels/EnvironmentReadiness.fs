@@ -1,6 +1,7 @@
 namespace AIGuiders.Platform.Modeling.Cockpit.Channels
 
 open System.Collections.Generic
+open AIGuiders.Platform.Modeling.Cockpit.Las
 
 /// <summary>Stable cell ids for Environment Readiness deck (ADR 0063).</summary>
 module EnvironmentReadinessCellIds =

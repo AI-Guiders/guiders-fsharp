@@ -3,9 +3,11 @@ module AIGuiders.Platform.Modeling.Cockpit.Channels.Tests.ConformanceTests
 open System.Text.Json
 open Xunit
 open AIGuiders.Platform.Modeling.Cockpit.Channels
+open AIGuiders.Platform.Modeling.Cockpit.Las
 open AIGuiders.Platform.Modeling.Cockpit.Cds
 open AIGuiders.Platform.Modeling.Cockpit.Ids
 open AIGuiders.Platform.Modeling.Cockpit.Composition
+open AIGuiders.Platform.Modeling.Gdl.Presentation
 
 [<Fact>]
 let ``Lamp algebra: severity rank W < C < A`` () =
@@ -204,3 +206,90 @@ let ``CDS desk detail: focus escalates slim to nav, omit clamps, unknown clamps`
     let full = CdsRouting.resolveDeskDetail "full" ""
     Assert.Equal("full", full.DeskDetail)
     Assert.True full.WantNav
+
+[<Fact>]
+let ``LAS: darkCockpit filters Ok, summarize computes master and counts`` () =
+    let items =
+        [ { Id = "build"; Title = "Build"; Detail = "ok"; Level = Ok; LampShortLabel = "BLD" }
+          { Id = "tests"; Title = "Tests"; Detail = "2 failed"; Level = Critical; LampShortLabel = "TST" }
+          { Id = "lsp"; Title = "LSP"; Detail = "loading"; Level = Advisory; LampShortLabel = "LSP" } ]
+
+    let snap = LasAlgebra.summarize items
+    Assert.Equal(Critical, snap.MasterLevel)
+    Assert.Equal(2, snap.ActiveLamps.Length)
+    Assert.Equal("tests", snap.ActiveLamps[0].Id)
+    Assert.Equal("lsp", snap.ActiveLamps[1].Id)
+    Assert.Equal(1, snap.CriticalCount)
+    Assert.Equal(0, snap.CautionCount)
+    Assert.Equal(1, snap.AdvisoryCount)
+
+    let updated =
+        items
+        |> LasAlgebra.upsert { Id = "tests"; Title = "Tests"; Detail = "all green"; Level = Ok; LampShortLabel = "TST" }
+        |> LasAlgebra.remove "lsp"
+        |> LasAlgebra.summarize
+
+    Assert.Equal(Ok, updated.MasterLevel)
+    Assert.Empty(updated.ActiveLamps)
+
+[<Fact>]
+let ``LAS: unacknowledgedLit excludes Ok and acknowledged entries`` () =
+    let entries =
+        [ { Item = { Id = "a"; Title = "A"; Detail = ""; Level = Ok; LampShortLabel = "A" }; SourceId = "s"; Acknowledged = false }
+          { Item = { Id = "b"; Title = "B"; Detail = ""; Level = Caution; LampShortLabel = "B" }; SourceId = "s"; Acknowledged = true }
+          { Item = { Id = "c"; Title = "C"; Detail = ""; Level = Critical; LampShortLabel = "C" }; SourceId = "s"; Acknowledged = false } ]
+
+    let unacked = LasAlgebra.unacknowledgedLit entries
+    let single = Assert.Single(unacked)
+    Assert.Equal("c", single.Item.Id)
+
+[<Fact>]
+let ``DisplayCDS: (P)(F)(M) knows all 3 displays and routes instruments to their surface`` () =
+    let parsed = TopologyNotation.parse "(P)(F)(M)"
+    Assert.True(parsed.IsSuccess)
+    let topology = parsed.Topology.Value
+
+    let surfaces =
+        [ { SurfaceId = "pfd-nav"; DisplayRole = AttentionDisplayRole.Pfd; HostId = "host-0"; InstrumentIds = [ "explorer"; "las" ]; ActiveInstrumentId = "explorer" }
+          { SurfaceId = "forward-editor"; DisplayRole = AttentionDisplayRole.Forward; HostId = "host-1"; InstrumentIds = [ "editor" ]; ActiveInstrumentId = "editor" }
+          { SurfaceId = "mfd-diag"; DisplayRole = AttentionDisplayRole.Mfd; HostId = "host-2"; InstrumentIds = [ "problems"; "tests" ]; ActiveInstrumentId = "problems" } ]
+
+    let catalog =
+        [ { InstrumentId = "problems"; Title = "Problems"; DefaultDisplay = AttentionDisplayRole.Mfd; FallbackDisplay = AttentionDisplayRole.Forward; Projection = InstrumentProjectionKind.FaceAndKorry; PreferredSurfaceId = "mfd-diag" }
+          { InstrumentId = "explorer"; Title = "Explorer"; DefaultDisplay = AttentionDisplayRole.Pfd; FallbackDisplay = AttentionDisplayRole.Forward; Projection = InstrumentProjectionKind.Face; PreferredSurfaceId = "pfd-nav" } ]
+
+    let inventory = DisplayCds.inventoryFromTopology topology surfaces catalog
+    Assert.True(DisplayCds.hasDisplay inventory AttentionDisplayRole.Pfd)
+    Assert.True(DisplayCds.hasDisplay inventory AttentionDisplayRole.Forward)
+    Assert.True(DisplayCds.hasDisplay inventory AttentionDisplayRole.Mfd)
+    Assert.Equal<string>([ "problems"; "tests" ], DisplayCds.instrumentsOnDisplay inventory AttentionDisplayRole.Mfd)
+
+    let decision = DisplayCds.routeAttention inventory { InstrumentId = "problems"; TargetDisplay = AttentionDisplayRole.Unknown; SurfaceId = null; ShowFace = true }
+    Assert.True(decision.Accepted)
+    Assert.Equal(AttentionDisplayRole.Mfd, decision.DisplayRole)
+    Assert.Equal("mfd-diag", decision.SurfaceId)
+    Assert.False(decision.UsedFallbackDisplay)
+    Assert.True(decision.BringToFront)
+
+[<Fact>]
+let ``DisplayCDS: single topology falls back from Mfd to Forward`` () =
+    let parsed = TopologyNotation.parse "single"
+    Assert.True(parsed.IsSuccess)
+    let topology = parsed.Topology.Value
+
+    let surfaces =
+        [ { SurfaceId = "single-main"; DisplayRole = AttentionDisplayRole.Forward; HostId = "host-forward"; InstrumentIds = [ "editor"; "problems" ]; ActiveInstrumentId = "editor" } ]
+
+    let catalog =
+        [ { InstrumentId = "problems"; Title = "Problems"; DefaultDisplay = AttentionDisplayRole.Mfd; FallbackDisplay = AttentionDisplayRole.Forward; Projection = InstrumentProjectionKind.FaceAndKorry; PreferredSurfaceId = "mfd-diag" } ]
+
+    let inventory = DisplayCds.inventoryFromTopology topology surfaces catalog
+    Assert.False(DisplayCds.hasDisplay inventory AttentionDisplayRole.Mfd)
+    Assert.True(DisplayCds.hasDisplay inventory AttentionDisplayRole.Forward)
+
+    let decision = DisplayCds.routeAttention inventory { InstrumentId = "problems"; TargetDisplay = AttentionDisplayRole.Unknown; SurfaceId = null; ShowFace = false }
+    Assert.True(decision.Accepted)
+    Assert.Equal(AttentionDisplayRole.Forward, decision.DisplayRole)
+    Assert.Equal("single-main", decision.SurfaceId)
+    Assert.True(decision.UsedFallbackDisplay)
+    Assert.False(decision.BringToFront)
