@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>AIGuiders.Platform.Modeling.Graphs</RootNamespace>
+    <AssemblyName>AIGuiders.Platform.Modeling.Graphs</AssemblyName>
+    <Description>Pure, zero-IO parametric Graph and ordered Syntax-Tree kernel (traversal, Tarjan SCC, topological sort, patch/diff, sort-law validation, and Mermaid/DOT/DTO projections).</Description>
+    <PackageId>AIGuiders.Platform.Modeling.Graphs</PackageId>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Graph.fs" />
+    <Compile Include="GraphTraversal.fs" />
+    <Compile Include="GraphPatch.fs" />
+    <Compile Include="GraphValidation.fs" />
+    <Compile Include="GraphProjection.fs" />
+    <Compile Include="SyntaxTree.fs" />
+  </ItemGroup>
+</Project>

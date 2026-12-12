@@ -18,6 +18,7 @@
     <Project Path="src/AIGuiders.Platform.Modeling.Cockpit.Rules/AIGuiders.Platform.Modeling.Cockpit.Rules.fsproj" />
     <Project Path="src/AIGuiders.Platform.Modeling.Combinations/AIGuiders.Platform.Modeling.Combinations.fsproj" />
     <Project Path="src/AIGuiders.Platform.Modeling.Core/AIGuiders.Platform.Modeling.Core.fsproj" />
+    <Project Path="src/AIGuiders.Platform.Modeling.Graphs/AIGuiders.Platform.Modeling.Graphs.fsproj" />
     <Project Path="src/AIGuiders.Platform.Modeling.Paths/AIGuiders.Platform.Modeling.Paths.fsproj" />
     <Project Path="src/AIGuiders.Platform.Modeling.Routing/AIGuiders.Platform.Modeling.Routing.fsproj" />
     <Project Path="src/AIGuiders.Platform.Modeling.Build/AIGuiders.Platform.Modeling.Build.fsproj" />
@@ -61,6 +62,7 @@
     <Project Path="tests/AIGuiders.Platform.Modeling.Cockpit.Channels.Tests/AIGuiders.Platform.Modeling.Cockpit.Channels.Tests.fsproj" />
     <Project Path="tests/AIGuiders.Platform.Modeling.Conformance.Tests/AIGuiders.Platform.Modeling.Conformance.Tests.fsproj" />
     <Project Path="tests/AIGuiders.Platform.Modeling.Ide.Session.Tests/AIGuiders.Platform.Modeling.Ide.Session.Tests.fsproj" />
+    <Project Path="tests/AIGuiders.Platform.Modeling.Graphs.Tests/AIGuiders.Platform.Modeling.Graphs.Tests.fsproj" />
     <Project Path="tests/AIGuiders.Platform.Modeling.Documentation.Correspondence.Tests/AIGuiders.Platform.Modeling.Documentation.Correspondence.Tests.fsproj" />
     <Project Path="tests/AIGuiders.Platform.Modeling.Gdl.Parse.Config.Tests/AIGuiders.Platform.Modeling.Gdl.Parse.Config.Tests.fsproj" />
     <Project Path="tests/AIGuiders.Platform.Modeling.Configurations.Tests/AIGuiders.Platform.Modeling.Configurations.Tests.fsproj" />
