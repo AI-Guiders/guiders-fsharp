@@ -13,6 +13,7 @@ Cockpit Display System decision shapes: pure attention routing and desk-detail r
   - layout/tile verbs are consumed before dispatch (nulled out)
   - `sys` / `chk` / `ecl` / `gates` promote to go-verb when nothing else claims them
 - `CdsRouting.resolveDeskDetail` — `slim` / `nav` / `full` with focus-driven promotion
+- `DisplayCds` (`DisplayInventory`, `DisplaySurface`, `InstrumentDescriptor`, `DisplayAttentionRequest`, `DisplayAttentionDecision`) — topology-aware display inventory (`Pfd` / `Forward` / `Mfd` / `Single`) and pure routing of instruments to display surfaces with fallback
 
 ## Quick start
 

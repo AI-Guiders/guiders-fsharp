@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>AIGuiders.Platform.Modeling.Cockpit.Las</RootNamespace>
+    <AssemblyName>AIGuiders.Platform.Modeling.Cockpit.Las</AssemblyName>
+    <Description>Lamp Annunciator System (LAS) — W/C/A Korry cell shapes, Dark Cockpit filtering and master lamp algebra (F# SSOT).</Description>
+    <PackageId>AIGuiders.Platform.Modeling.Cockpit.Las</PackageId>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="LampTypes.fs" />
+    <Compile Include="LampAlgebra.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\AIGuiders.Platform.Modeling.Gdl.Presentation\AIGuiders.Platform.Modeling.Gdl.Presentation.fsproj" />
+  </ItemGroup>
+</Project>
