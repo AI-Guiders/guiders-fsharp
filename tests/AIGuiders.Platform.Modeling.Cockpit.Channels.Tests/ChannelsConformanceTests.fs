@@ -258,7 +258,7 @@ let ``DisplayCDS: (P)(F)(M) knows all 3 displays and routes instruments to their
         [ { InstrumentId = "problems"; Title = "Problems"; DefaultDisplay = AttentionDisplayRole.Mfd; FallbackDisplay = AttentionDisplayRole.Forward; Projection = InstrumentProjectionKind.FaceAndKorry; PreferredSurfaceId = "mfd-diag" }
           { InstrumentId = "explorer"; Title = "Explorer"; DefaultDisplay = AttentionDisplayRole.Pfd; FallbackDisplay = AttentionDisplayRole.Forward; Projection = InstrumentProjectionKind.Face; PreferredSurfaceId = "pfd-nav" } ]
 
-    let inventory = DisplayCds.inventoryFromTopology topology surfaces catalog
+    let inventory = DisplayCds.inventoryFromTopology topology surfaces catalog DisplayRoutingPolicy.Empty
     Assert.True(DisplayCds.hasDisplay inventory AttentionDisplayRole.Pfd)
     Assert.True(DisplayCds.hasDisplay inventory AttentionDisplayRole.Forward)
     Assert.True(DisplayCds.hasDisplay inventory AttentionDisplayRole.Mfd)
@@ -272,18 +272,26 @@ let ``DisplayCDS: (P)(F)(M) knows all 3 displays and routes instruments to their
     Assert.True(decision.BringToFront)
 
 [<Fact>]
-let ``DisplayCDS: single topology falls back from Mfd to Forward`` () =
+let ``DisplayCDS: single topology uses configured DisplayRoutingPolicy and refuses when unconfigured`` () =
     let parsed = TopologyNotation.parse "single"
     Assert.True(parsed.IsSuccess)
     let topology = parsed.Topology.Value
 
     let surfaces =
-        [ { SurfaceId = "single-main"; DisplayRole = AttentionDisplayRole.Forward; HostId = "host-forward"; InstrumentIds = [ "editor"; "problems" ]; ActiveInstrumentId = "editor" } ]
+        [ { SurfaceId = "single-main"; DisplayRole = AttentionDisplayRole.Forward; HostId = "single"; InstrumentIds = [ "editor"; "problems" ]; ActiveInstrumentId = "editor" } ]
 
     let catalog =
         [ { InstrumentId = "problems"; Title = "Problems"; DefaultDisplay = AttentionDisplayRole.Mfd; FallbackDisplay = AttentionDisplayRole.Forward; Projection = InstrumentProjectionKind.FaceAndKorry; PreferredSurfaceId = "mfd-diag" } ]
 
-    let inventory = DisplayCds.inventoryFromTopology topology surfaces catalog
+    let unconfigured = DisplayCds.inventoryFromTopology topology surfaces catalog DisplayRoutingPolicy.Empty
+    Assert.False((DisplayCds.routeAttention unconfigured { InstrumentId = "problems"; TargetDisplay = AttentionDisplayRole.Unknown; SurfaceId = null; ShowFace = false }).Accepted)
+
+    let policy =
+        { FallbackOrder = [ AttentionDisplayRole.Forward ]
+          SingleHostRole = AttentionDisplayRole.Forward
+          DefaultSurfaceId = "single-main" }
+
+    let inventory = DisplayCds.inventoryFromTopology topology surfaces catalog policy
     Assert.False(DisplayCds.hasDisplay inventory AttentionDisplayRole.Mfd)
     Assert.True(DisplayCds.hasDisplay inventory AttentionDisplayRole.Forward)
 

@@ -36,12 +36,25 @@ type AvailableDisplay =
       Compose: ZoneComposeKind
       Surfaces: DisplaySurface list }
 
+/// <summary>Declarative routing policy supplied by configuration (no hardcoded role fallbacks).</summary>
+[<CLIMutable>]
+type DisplayRoutingPolicy =
+    { FallbackOrder: AttentionDisplayRole list
+      SingleHostRole: AttentionDisplayRole
+      DefaultSurfaceId: string }
+
+    static member Empty =
+        { FallbackOrder = []
+          SingleHostRole = AttentionDisplayRole.Unknown
+          DefaultSurfaceId = "" }
+
 /// <summary>Display &amp; surface inventory known to CDS.</summary>
 [<CLIMutable>]
 type DisplayInventory =
     { Arrangement: TopologyArrangement
       Displays: AvailableDisplay list
-      Catalog: InstrumentDescriptor list }
+      Catalog: InstrumentDescriptor list
+      Policy: DisplayRoutingPolicy }
 
 /// <summary>Attention routing request targeting an instrument and/or display role.</summary>
 [<CLIMutable>]
@@ -72,24 +85,27 @@ module DisplayCds =
         | _, null -> false
         | x, y -> String.Equals(x.Trim(), y.Trim(), StringComparison.OrdinalIgnoreCase)
 
-    let private effectiveHosts (topology: PresentationTopology) : LogicalDisplayHost list =
-        if List.isEmpty topology.Hosts then
-            [ { HostIndex = 0
-                HostId = "host-forward"
-                Role = AttentionDisplayRole.Forward
-                Compose = ZoneComposeKind.Split
-                ChannelStack = [ "forward" ]
-                ActiveChannel = "forward" } ]
-        else
+    let private effectiveHosts (topology: PresentationTopology) (policy: DisplayRoutingPolicy) : LogicalDisplayHost list =
+        if not (List.isEmpty topology.Hosts) then
             topology.Hosts
+        elif policy.SingleHostRole <> AttentionDisplayRole.Unknown then
+            [ { HostIndex = 0
+                HostId = "single"
+                Role = policy.SingleHostRole
+                Compose = ZoneComposeKind.Split
+                ChannelStack = []
+                ActiveChannel = "" } ]
+        else
+            []
 
-    /// Builds a DisplayInventory from the active PresentationTopology, surfaces, and instrument catalog.
+    /// Builds a DisplayInventory from the active PresentationTopology, surfaces, catalog, and routing policy.
     let inventoryFromTopology
         (topology: PresentationTopology)
         (surfaces: DisplaySurface list)
         (catalog: InstrumentDescriptor list)
+        (policy: DisplayRoutingPolicy)
         : DisplayInventory =
-        let hosts = effectiveHosts topology
+        let hosts = effectiveHosts topology policy
 
         let displays =
             hosts
@@ -109,7 +125,8 @@ module DisplayCds =
 
         { Arrangement = topology.Arrangement
           Displays = displays
-          Catalog = catalog }
+          Catalog = catalog
+          Policy = policy }
 
     /// Whether a display with the given AttentionDisplayRole is currently available.
     let hasDisplay (inventory: DisplayInventory) (role: AttentionDisplayRole) =
@@ -139,34 +156,29 @@ module DisplayCds =
         (displays: AvailableDisplay list)
         (preferred: AttentionDisplayRole)
         (fallback: AttentionDisplayRole)
+        (policyFallbackOrder: AttentionDisplayRole list)
         : (AvailableDisplay * bool) option =
-        let tryRole role =
-            if role = AttentionDisplayRole.Unknown then
-                None
-            else
-                displays |> List.tryFind (fun d -> d.Role = role)
+        let candidates =
+            [ yield preferred
+              yield fallback
+              yield! policyFallbackOrder ]
+            |> List.filter (fun r -> r <> AttentionDisplayRole.Unknown)
+            |> List.distinct
 
-        match tryRole preferred with
-        | Some d -> Some(d, false)
-        | None ->
-            match tryRole fallback with
-            | Some d -> Some(d, preferred <> AttentionDisplayRole.Unknown)
-            | None ->
-                match tryRole AttentionDisplayRole.Forward with
-                | Some d -> Some(d, preferred <> AttentionDisplayRole.Unknown && preferred <> AttentionDisplayRole.Forward)
-                | None ->
-                    match tryRole AttentionDisplayRole.PmOneOf with
-                    | Some d -> Some(d, preferred <> AttentionDisplayRole.PmOneOf)
-                    | None ->
-                        displays
-                        |> List.tryHead
-                        |> Option.map (fun d -> (d, preferred <> AttentionDisplayRole.Unknown && d.Role <> preferred))
+        candidates
+        |> List.tryPick (fun role ->
+            displays
+            |> List.tryFind (fun d -> d.Role = role)
+            |> Option.map (fun d ->
+                let usedFallback = preferred <> AttentionDisplayRole.Unknown && d.Role <> preferred
+                (d, usedFallback)))
 
     let private pickSurface
         (display: AvailableDisplay)
         (requestedSurfaceId: string | null)
         (preferredSurfaceId: string | null)
         (instrumentId: string)
+        (defaultSurfaceId: string)
         : string =
         let byRequested =
             if String.IsNullOrWhiteSpace requestedSurfaceId then
@@ -194,9 +206,9 @@ module DisplayCds =
         |> Option.orElse byInstrument
         |> Option.orElse (List.tryHead display.Surfaces)
         |> Option.map (fun s -> s.SurfaceId)
-        |> Option.defaultValue "default"
+        |> Option.defaultValue defaultSurfaceId
 
-    /// Pure CDS routing: resolves an instrument/display request against currently active displays and surfaces.
+    /// Pure CDS routing: resolves an instrument/display request against active displays using configured policy only.
     let routeAttention
         (inventory: DisplayInventory)
         (request: DisplayAttentionRequest)
@@ -211,23 +223,22 @@ module DisplayCds =
         let preferredRole =
             match descriptorOpt with
             | Some d when request.TargetDisplay = AttentionDisplayRole.Unknown -> d.DefaultDisplay
-            | Some _ -> request.TargetDisplay
-            | None -> request.TargetDisplay
+            | _ -> request.TargetDisplay
 
         let fallbackRole =
             match descriptorOpt with
             | Some d -> d.FallbackDisplay
-            | None -> AttentionDisplayRole.Forward
+            | None -> AttentionDisplayRole.Unknown
 
         let preferredSurface =
             match descriptorOpt with
             | Some d -> d.PreferredSurfaceId
             | None -> ""
 
-        match pickDisplay inventory.Displays preferredRole fallbackRole with
+        match pickDisplay inventory.Displays preferredRole fallbackRole inventory.Policy.FallbackOrder with
         | None ->
             { Accepted = false
-              Reason = "no_available_displays"
+              Reason = "no_matching_display"
               HostId = ""
               DisplayRole = AttentionDisplayRole.Unknown
               SurfaceId = ""
@@ -235,7 +246,8 @@ module DisplayCds =
               BringToFront = request.ShowFace
               UsedFallbackDisplay = false }
         | Some(display, usedFallback) ->
-            let surfaceId = pickSurface display request.SurfaceId preferredSurface instrumentText
+            let surfaceId =
+                pickSurface display request.SurfaceId preferredSurface instrumentText inventory.Policy.DefaultSurfaceId
 
             { Accepted = true
               Reason = if usedFallback then "routed_fallback_display" else "routed_display"
