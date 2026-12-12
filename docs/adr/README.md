@@ -17,6 +17,7 @@
 | [0009](./GUIDERS-FSHARP-ADR-0009-document-open-language-profile-routing.md) | Document open → language profile routing | Accepted · Implemented | `IDocumentLanguageProfile` (Code Center plugin routing) |
 | [0010](./GUIDERS-FSHARP-ADR-0010-property-based-testing-conformance.md) | Property-based conformance (FsCheck) | Accepted | Conformance laws `∀…` (`FsCheck 3.6.0`) |
 | [0012](./GUIDERS-FSHARP-ADR-0012-parametric-language-spine-from-dashspec.md) | Parametric language spine $\mathcal{L}(\Sigma)$ from `DashSpec.Modeling.Parse` | Accepted · Implemented | Branch `feat/lang-generalize`: `Language.Parse` microkernel over `dash-spec @ d2836e95` (`LanguageObjectRef`, `WiringGraph`, `GrammarGraph`, `TextBoundaryInvariantTests`) |
+| [modeling/graphs/parametric-graph-kernel](./modeling/graphs/parametric-graph-kernel.md) | Parametric Graph and Syntax-Tree Kernel (`AIGuiders.Platform.Modeling.Graphs`) | Draft | DOD ADR v2 (`schema_version: 2`); parametric `Graph`/`Tree` kernel unifying `Ide.Session`, `lang-spec`, `dash-spec`, and `arch-spec` |
 
 ## Related
 
