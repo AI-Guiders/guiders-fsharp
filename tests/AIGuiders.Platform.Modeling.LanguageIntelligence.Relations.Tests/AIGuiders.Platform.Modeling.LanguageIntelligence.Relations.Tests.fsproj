@@ -10,6 +10,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="RelationSpecTests.fs" />
+    <Compile Include="RelationGeometryTests.fs" />
     <Compile Include="TypeSystemRelationKindTests.fs" />
   </ItemGroup>
   <ItemGroup>
