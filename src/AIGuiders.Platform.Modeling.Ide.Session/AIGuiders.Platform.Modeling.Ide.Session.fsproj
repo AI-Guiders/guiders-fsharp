@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\AIGuiders.Platform.Modeling.Core\AIGuiders.Platform.Modeling.Core.fsproj" />
+    <ProjectReference Include="..\AIGuiders.Platform.Modeling.Graphs\AIGuiders.Platform.Modeling.Graphs.fsproj" />
     <ProjectReference Include="..\AIGuiders.Platform.Modeling.Paths\AIGuiders.Platform.Modeling.Paths.fsproj" />
     <ProjectReference Include="..\AIGuiders.Platform.Modeling.LanguageIntelligence.Relations\AIGuiders.Platform.Modeling.LanguageIntelligence.Relations.fsproj" />
     <ProjectReference Include="..\AIGuiders.Platform.Modeling.Documentation.Correspondence\AIGuiders.Platform.Modeling.Documentation.Correspondence.fsproj" />

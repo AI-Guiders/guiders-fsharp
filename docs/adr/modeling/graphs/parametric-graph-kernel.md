@@ -6,7 +6,7 @@ description: >-
   Extract domain-neutral parametric graph, ordered syntax-tree, traversal, patch, validation,
   and diagram-projection algorithms into AIGuiders.Platform.Modeling.Graphs so Ide.Session,
   lang-spec, dash-spec, and arch-spec specialize one kernel.
-status: draft
+status: accepted
 language: en-US
 tags: [adr, modeling, graphs, ast, fsharp, architecture, refactoring]
 

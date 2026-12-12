@@ -3,6 +3,7 @@ namespace AIGuiders.Platform.Modeling.Ide.Session
 open System
 open System.Text
 open AIGuiders.Platform.Modeling.Core.Identity
+open AIGuiders.Platform.Modeling.Graphs
 
 /// <summary>
 /// Compile graph Γ_π = (U_π, E_π, emit) — math §7.4.
@@ -47,18 +48,8 @@ module CompileGraph =
             edges |> List.collect (fun e -> [ e.From; e.To ]) |> List.distinct
 
     let private explicitDescendants (edges: EmitDependency list) (roots: CompilationUnitId list) =
-        let byFrom = edges |> List.groupBy (fun e -> e.From) |> Map.ofList
-        let rec visit seen queue =
-            match queue with
-            | [] -> seen
-            | u :: rest when Set.contains u seen -> visit seen rest
-            | u :: rest ->
-                let next =
-                    match Map.tryFind u byFrom with
-                    | None -> []
-                    | Some es -> es |> List.map (fun e -> e.To)
-                visit (Set.add u seen) (rest @ next)
-        visit Set.empty roots
+        let kernelGraph = Graph.create id (fun e -> e.From, e.To) [] edges
+        GraphTraversal.reachable TraversalDirection.Forward roots kernelGraph
 
     /// <summary>descendants_{E_π}(roots), including the roots themselves (§7.4). Ordered topology: F# chain — everything after a touched unit.</summary>
     let descendants (g: CompileGraph) (roots: CompilationUnitId list) : CompilationUnitId Set =

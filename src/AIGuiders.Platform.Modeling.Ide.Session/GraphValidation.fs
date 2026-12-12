@@ -1,5 +1,6 @@
 namespace AIGuiders.Platform.Modeling.Ide.Session
 
+open AIGuiders.Platform.Modeling.Graphs
 open AIGuiders.Platform.Modeling.LanguageIntelligence.Relations
 
 type GraphValidationIssue =
@@ -38,66 +39,34 @@ module GraphValidation =
         | _ -> None
 
     let private detectProjectCycle (graph: SolutionGraph) =
-        let adj =
-            SolutionGraph.projectRefEdges graph
-            |> List.groupBy (fun r ->
-                match r.From with
-                | GraphNodeRef.SessionProject pid -> ProjectId.value pid
-                | _ -> "")
-            |> List.filter (fun (k, _) -> k <> "")
-            |> List.map (fun (from, edges) ->
-                from,
-                edges
-                |> List.choose (fun r ->
-                    match r.To with
-                    | GraphNodeRef.SessionProject pid -> Some(ProjectId.value pid)
-                    | _ -> None))
-            |> Map.ofList
-
-        let rec visit stack nodeKey =
-            if Set.contains nodeKey stack then
-                Some nodeKey
-            else
-                match Map.tryFind nodeKey adj with
-                | None -> None
-                | Some targets -> targets |> List.tryPick (fun t -> visit (Set.add nodeKey stack) t)
-
         SolutionGraph.projectRefEdges graph
-        |> List.tryPick (fun r ->
-            match r.From with
-            | GraphNodeRef.SessionProject pid -> visit Set.empty (ProjectId.value pid)
+        |> List.choose (fun r ->
+            match r.From, r.To with
+            | GraphNodeRef.SessionProject fromPid, GraphNodeRef.SessionProject toPid ->
+                Some { From = ProjectId.value fromPid; To = ProjectId.value toPid; Edge = r }
             | _ -> None)
-        |> Option.map id
+        |> Graph.ofBindings fst []
+        |> GraphTraversal.findCycles
+        |> List.tryHead
+        |> Option.bind List.tryHead
 
     let private detectRequiresCycle (graph: SolutionGraph) =
-        let requires = requiresRelations graph
-
         let nodeKey ref =
             match ref with
             | GraphNodeRef.SessionProject pid -> GraphNodeId.key (GraphNodeId.project pid)
             | GraphNodeRef.SessionCapability(pid, kind) -> GraphNodeId.key (GraphNodeId.capability pid kind)
             | _ -> ""
 
-        let adj =
-            requires
-            |> List.groupBy (fun r -> nodeKey r.From)
-            |> List.filter (fun (k, _) -> k <> "")
-            |> List.map (fun (from, edges) -> from, edges |> List.map (fun r -> nodeKey r.To))
-            |> Map.ofList
-
-        let rec visit (stack: Set<string>) nodeKey =
-            if Set.contains nodeKey stack then
-                Some nodeKey
-            else
-                match Map.tryFind nodeKey adj with
-                | None -> None
-                | Some targets -> targets |> List.tryPick (fun t -> visit (Set.add nodeKey stack) t)
-
-        requires
-        |> List.tryPick (fun r ->
-            let k = nodeKey r.From
-            if k = "" then None else visit Set.empty k)
-        |> Option.map id
+        requiresRelations graph
+        |> List.choose (fun r ->
+            let fromK = nodeKey r.From
+            let toK = nodeKey r.To
+            if fromK = "" || toK = "" then None
+            else Some { From = fromK; To = toK; Edge = r })
+        |> Graph.ofBindings fst []
+        |> GraphTraversal.findCycles
+        |> List.tryHead
+        |> Option.bind List.tryHead
 
     let validate (graph: SolutionGraph) (registry: DocumentRegistry) =
         let issues = ResizeArray()
