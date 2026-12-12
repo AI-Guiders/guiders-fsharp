@@ -27,7 +27,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v4
         with:
-          global-json-path: federation/guiders-fsharp/global.json
+          global-json-file: federation/guiders-fsharp/global.json
 
       - name: Build and test
         working-directory: federation/guiders-fsharp

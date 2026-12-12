@@ -1,5 +1,6 @@
 namespace AIGuiders.Platform.Modeling.LanguageIntelligence.Relations
 
+open System
 open AIGuiders.Platform.Modeling.Core.Identity
 open AIGuiders.Platform.Modeling.Paths
 
@@ -17,6 +18,125 @@ module LineRange =
     let length (range: LineRange) = range.End - range.Start
 
     let contains offset (range: LineRange) = range.Start <= offset && offset < range.End
+
+module internal TextLineMap =
+    let lineBounds (text: string) : (int * int) array =
+        if String.IsNullOrEmpty text then
+            [| (0, 0) |]
+        else
+            let rawLines = text.Split('\n')
+            let offsets = rawLines |> Array.scan (fun offset line -> offset + line.Length + 1) 0
+
+            Array.init rawLines.Length (fun i ->
+                let line = rawLines[i]
+
+                let contentLen =
+                    if line.Length > 0 && line[line.Length - 1] = '\r' then
+                        line.Length - 1
+                    else
+                        line.Length
+
+                (offsets[i], contentLen))
+
+    let clamp (lo: int) (hi: int) (value: int) = max lo (min hi value)
+
+    let offsetAtBounds (bounds: (int * int) array) (line: int) (col: int) =
+        let lineIdx = clamp 0 (bounds.Length - 1) (line - 1)
+        let lineStart, contentLen = bounds[lineIdx]
+        let colIdx = clamp 0 contentLen (col - 1)
+        lineStart + colIdx
+
+    let positionAtBounds (bounds: (int * int) array) (offset: int) =
+        let clampedOffset = max 0 offset
+
+        let lineIdx =
+            bounds
+            |> Array.tryFindIndexBack (fun (lineStart, _) -> lineStart <= clampedOffset)
+            |> Option.defaultValue 0
+
+        let lineStart, contentLen = bounds[lineIdx]
+        let col = (min contentLen (clampedOffset - lineStart)) + 1
+        (lineIdx + 1, col)
+
+module TextSpan =
+    let create startLine startCol endLine endCol =
+        { StartLine = startLine
+          StartCol = startCol
+          EndLine = endLine
+          EndCol = endCol }
+
+    let toLineRange (text: string) (span: TextSpan) : LineRange =
+        let bounds = TextLineMap.lineBounds text
+        let startOffset = TextLineMap.offsetAtBounds bounds span.StartLine span.StartCol
+        let endOffset = max startOffset (TextLineMap.offsetAtBounds bounds span.EndLine span.EndCol)
+        { Start = startOffset; End = endOffset }
+
+    let ofLineRange (text: string) (range: LineRange) : TextSpan =
+        let bounds = TextLineMap.lineBounds text
+        let maxOffset = if isNull text then 0 else text.Length
+        let startOffset = TextLineMap.clamp 0 maxOffset range.Start
+        let endOffset = max startOffset (TextLineMap.clamp 0 maxOffset range.End)
+        let sl, sc = TextLineMap.positionAtBounds bounds startOffset
+        let el, ec = TextLineMap.positionAtBounds bounds endOffset
+        { StartLine = sl; StartCol = sc; EndLine = el; EndCol = ec }
+
+    let forLineCorridor (text: string) (startLine: int) (endLine: int option) : TextSpan =
+        let bounds = TextLineMap.lineBounds text
+        let ls = TextLineMap.clamp 1 bounds.Length startLine
+        let le = TextLineMap.clamp ls bounds.Length (defaultArg endLine ls)
+        let _, endLen = bounds[le - 1]
+        { StartLine = ls; StartCol = 1; EndLine = le; EndCol = endLen + 1 }
+
+module TextNeedle =
+    let tryFindUniqueLine (text: string) (needle: string) : Result<TextSpan * LineRange, string> =
+        if String.IsNullOrWhiteSpace needle then
+            Error "need_T"
+        elif isNull text then
+            Error "needle_not_found"
+        else
+            let trimmed = needle.Trim()
+            let bounds = TextLineMap.lineBounds text
+
+            let hits =
+                bounds
+                |> Array.mapi (fun i (lineStart, contentLen) ->
+                    if contentLen > 0 && text.IndexOf(trimmed, lineStart, contentLen, StringComparison.Ordinal) >= 0 then
+                        Some(i + 1, lineStart, contentLen)
+                    else
+                        None)
+                |> Array.choose id
+
+            match hits with
+            | [||] -> Error "needle_not_found"
+            | [| (lineNo, lineStart, contentLen) |] ->
+                let span =
+                    { StartLine = lineNo
+                      StartCol = 1
+                      EndLine = lineNo
+                      EndCol = contentLen + 1 }
+
+                let range = { Start = lineStart; End = lineStart + contentLen }
+                Ok(span, range)
+            | many -> Error $"needle_ambiguous:{many.Length}"
+
+    let TryFindUniqueLine
+        (text: string)
+        (needle: string)
+        (span: outref<TextSpan>)
+        (range: outref<LineRange>)
+        (detail: outref<string>)
+        : bool =
+        match tryFindUniqueLine text needle with
+        | Ok(s, r) ->
+            span <- s
+            range <- r
+            detail <- "line_needle"
+            true
+        | Error err ->
+            span <- { StartLine = 0; StartCol = 0; EndLine = 0; EndCol = 0 }
+            range <- { Start = 0; End = 0 }
+            detail <- err
+            false
 
 type SymbolRef =
     { Container: string list
