@@ -18,6 +18,8 @@
     <ProjectReference Include="..\..\src\AIGuiders.Platform.Modeling.Cockpit.Ids\AIGuiders.Platform.Modeling.Cockpit.Ids.fsproj" />
     <ProjectReference Include="..\..\src\AIGuiders.Platform.Modeling.Cockpit.Composition\AIGuiders.Platform.Modeling.Cockpit.Composition.fsproj" />
     <ProjectReference Include="..\..\src\AIGuiders.Platform.Modeling.Cockpit.DataBus\AIGuiders.Platform.Modeling.Cockpit.DataBus.fsproj" />
+    <ProjectReference Include="..\..\src\AIGuiders.Platform.Modeling.Core\AIGuiders.Platform.Modeling.Core.fsproj" />
+    <ProjectReference Include="..\..\src\AIGuiders.Platform.Modeling.Paths\AIGuiders.Platform.Modeling.Paths.fsproj" />
     <ProjectReference Include="..\..\src\AIGuiders.Platform.Modeling.Presentation\AIGuiders.Platform.Modeling.Presentation.fsproj" />
   </ItemGroup>
 </Project>

@@ -16,4 +16,8 @@
     <Compile Include="BuildStateFold.fs" />
     <Compile Include="IdeHealthProjection.fs" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\AIGuiders.Platform.Modeling.Core\AIGuiders.Platform.Modeling.Core.fsproj" />
+    <ProjectReference Include="..\AIGuiders.Platform.Modeling.Paths\AIGuiders.Platform.Modeling.Paths.fsproj" />
+  </ItemGroup>
 </Project>

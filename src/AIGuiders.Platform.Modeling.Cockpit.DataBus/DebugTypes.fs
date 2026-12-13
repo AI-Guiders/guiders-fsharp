@@ -47,3 +47,8 @@ type DebugSessionSnapshot =
 
 [<CLIMutable>]
 type DebugStateChanged = { Snapshot: DebugSessionSnapshot }
+
+/// <summary>Pure domain DataBus event: debug session health state + snapshot.</summary>
+type DebugStatusEvent =
+    { Status: DebugHealthStatus
+      Snapshot: DebugSessionSnapshot }

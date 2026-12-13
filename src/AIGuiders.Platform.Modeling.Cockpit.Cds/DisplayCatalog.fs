@@ -69,6 +69,7 @@ type DisplayAttentionRequest =
 type DisplayAttentionDecision =
     { Accepted: bool
       Reason: string
+      RoutingReason: DisplayRoutingReason
       HostId: string
       DisplayRole: AttentionDisplayRole
       SurfaceId: string
@@ -239,6 +240,7 @@ module DisplayCds =
         | None ->
             { Accepted = false
               Reason = "no_matching_display"
+              RoutingReason = NoMatchingDisplay
               HostId = ""
               DisplayRole = AttentionDisplayRole.Unknown
               SurfaceId = ""
@@ -251,6 +253,7 @@ module DisplayCds =
 
             { Accepted = true
               Reason = if usedFallback then "routed_fallback_display" else "routed_display"
+              RoutingReason = if usedFallback then RoutedFallbackDisplay else RoutedDisplay
               HostId = display.HostId
               DisplayRole = display.Role
               SurfaceId = surfaceId

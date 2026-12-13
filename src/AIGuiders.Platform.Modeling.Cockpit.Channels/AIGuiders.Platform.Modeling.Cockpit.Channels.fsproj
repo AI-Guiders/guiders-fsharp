@@ -13,6 +13,8 @@
     <Compile Include="CdpInstruments.fs" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\AIGuiders.Platform.Modeling.Core\AIGuiders.Platform.Modeling.Core.fsproj" />
+    <ProjectReference Include="..\AIGuiders.Platform.Modeling.Paths\AIGuiders.Platform.Modeling.Paths.fsproj" />
     <ProjectReference Include="..\AIGuiders.Platform.Modeling.Cockpit.DataBus\AIGuiders.Platform.Modeling.Cockpit.DataBus.fsproj" />
     <ProjectReference Include="..\AIGuiders.Platform.Modeling.Cockpit.Las\AIGuiders.Platform.Modeling.Cockpit.Las.fsproj" />
   </ItemGroup>
