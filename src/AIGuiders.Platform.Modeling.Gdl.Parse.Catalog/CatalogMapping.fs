@@ -2,7 +2,7 @@ namespace AIGuiders.Platform.Modeling.Gdl.Parse.Catalog
 
 open System
 open System.Collections.Generic
-open AIGuiders.Platform.Modeling.Gdl.Command
+open AIGuiders.Platform.Modeling.Command
 open AIGuiders.Platform.Modeling.Gdl.Core
 
 /// Parse document → spine payload (CatalogPayload { Planet; Routes }).

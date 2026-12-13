@@ -3,7 +3,7 @@ module AIGuiders.Platform.Modeling.Gdl.Command.Tests.ConformanceTests
 open System
 open System.Collections.Generic
 open Xunit
-open AIGuiders.Platform.Modeling.Gdl.Command
+open AIGuiders.Platform.Modeling.Command
 
 let private desc path aliases argTail =
     { Domain = "desk"

@@ -2,7 +2,7 @@ module AIGuiders.Platform.Modeling.Gdl.Command.Melody.Tests.ConformanceTests
 
 open System.Collections.Generic
 open Xunit
-open AIGuiders.Platform.Modeling.Gdl.Command.Melody
+open AIGuiders.Platform.Modeling.Command.Melody
 
 [<Fact>]
 let ``FromSlug: PureByNote default, empty steps, help passthrough`` () =

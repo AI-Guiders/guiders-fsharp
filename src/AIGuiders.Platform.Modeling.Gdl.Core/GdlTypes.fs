@@ -1,9 +1,9 @@
 namespace AIGuiders.Platform.Modeling.Gdl.Core
 
 open System.Collections.Generic
-open AIGuiders.Platform.Modeling.Gdl.Command
+open AIGuiders.Platform.Modeling.Command
 open AIGuiders.Platform.Modeling.Gdl.Parse.CockpitLogic
-open AIGuiders.Platform.Modeling.Gdl.Presentation
+open AIGuiders.Platform.Modeling.Presentation
 
 /// Stable reference to one GDL document in a project directory.
 /// <c>Quarry</c> is the token before <c>.gdl</c> (e.g. <c>deck</c>, <c>catalog</c>).

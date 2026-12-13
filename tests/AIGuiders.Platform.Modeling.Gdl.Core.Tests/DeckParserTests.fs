@@ -5,7 +5,7 @@ open System.IO
 open Xunit
 open AIGuiders.Platform.Modeling.Gdl.Core
 open AIGuiders.Platform.Modeling.Gdl.Parse.Deck
-open AIGuiders.Platform.Modeling.Gdl.Presentation
+open AIGuiders.Platform.Modeling.Presentation
 
 module DeckParserTests =
     let private loadFixture name =

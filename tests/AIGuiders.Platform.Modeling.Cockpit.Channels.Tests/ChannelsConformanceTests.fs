@@ -7,7 +7,7 @@ open AIGuiders.Platform.Modeling.Cockpit.Las
 open AIGuiders.Platform.Modeling.Cockpit.Cds
 open AIGuiders.Platform.Modeling.Cockpit.Ids
 open AIGuiders.Platform.Modeling.Cockpit.Composition
-open AIGuiders.Platform.Modeling.Gdl.Presentation
+open AIGuiders.Platform.Modeling.Presentation
 
 [<Fact>]
 let ``Lamp algebra: severity rank W < C < A`` () =

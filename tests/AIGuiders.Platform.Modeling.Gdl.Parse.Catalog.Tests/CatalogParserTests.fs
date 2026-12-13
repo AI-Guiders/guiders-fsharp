@@ -3,7 +3,7 @@ module AIGuiders.Platform.Modeling.Gdl.Parse.Catalog.Tests.CatalogParserTests
 open System
 open Xunit
 open AIGuiders.Platform.Modeling.Gdl.Authoring
-open AIGuiders.Platform.Modeling.Gdl.Command
+open AIGuiders.Platform.Modeling.Command
 open AIGuiders.Platform.Modeling.Gdl.Core
 open AIGuiders.Platform.Modeling.Gdl.Parse.Catalog
 
