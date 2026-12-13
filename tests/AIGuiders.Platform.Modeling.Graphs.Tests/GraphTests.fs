@@ -150,3 +150,69 @@ type GraphTests() =
 
         Assert.Equal(3, treeGraph.NodeCount)
         Assert.Equal(2, treeGraph.EdgeCount)
+
+    [<Fact>]
+    member _.``GraphProjection supports Mermaid ELK layout, linkStyle, and pure SVG export``() =
+        let g =
+            Graph.create
+                nodeId
+                edgeEndpoints
+                [ mkNode "src" "Source"; mkNode "tr" "Transform"; mkNode "sink" "Sink" ]
+                [ mkEdge "src" "tr" 1.0; mkEdge "tr" "sink" 2.0 ]
+
+        let elkOpts =
+            { GraphProjection.defaultMermaidOptions (fun _ (_, lbl) -> lbl) with
+                Layout = MermaidLayout.Elk
+                EdgeStyle = Some (fun b -> if b.From = "src" then Some "stroke:#10b981,stroke-width:2px" else None) }
+
+        let mermaid = GraphProjection.toMermaid elkOpts g
+        Assert.Contains("layout: elk", mermaid)
+        Assert.Contains("linkStyle 0 stroke:#10b981,stroke-width:2px;", mermaid)
+        Assert.DoesNotContain("linkStyle 1", mermaid)
+
+        let svg =
+            GraphProjection.toSvg
+                { GraphProjection.defaultSvgOptions id (fun _ (_, lbl) -> lbl) with
+                    Title = Some "Flow Pipeline"
+                    EdgeLabel = Some (fun b -> Some $"{b.From}->{b.To}") }
+                g
+        Assert.StartsWith("<svg ", svg)
+        Assert.Contains("Flow Pipeline", svg)
+        Assert.Contains("Source", svg)
+        Assert.Contains("Transform", svg)
+        Assert.Contains("Sink", svg)
+        Assert.Contains("</svg>", svg)
+
+    [<Fact>]
+    member _.``GraphLayout computes longest-path DAG layers, macro-grid packing, and handles cycles``() =
+        // Diamond with skip edge: A -> B -> C and A -> C puts C at layer 2
+        let dag =
+            Graph.create
+                nodeId
+                edgeEndpoints
+                [ mkNode "A" "A"; mkNode "B" "B"; mkNode "C" "C"; mkNode "X" "X"; mkNode "Y" "Y" ]
+                [ mkEdge "A" "B" 1.0; mkEdge "B" "C" 1.0; mkEdge "A" "C" 1.0; mkEdge "X" "Y" 1.0 ]
+
+        let comps = GraphLayout.layoutComponents id None dag
+        Assert.Equal(2, comps.Length)
+        let mainComp = comps.Head
+        Assert.Equal(3, mainComp.WidthLayers)
+        let layerOf id = mainComp.PlacedNodes |> List.find (fun n -> n.Id = id) |> fun n -> n.Layer
+        Assert.Equal(0, layerOf "A")
+        Assert.Equal(1, layerOf "B")
+        Assert.Equal(2, layerOf "C")
+
+        let grid = GraphLayout.packGrid (GraphLayout.defaultGridOptions id) dag
+        Assert.Equal(5, grid.Count)
+        Assert.True(grid.["C"].X > grid.["B"].X)
+        Assert.True(grid.["B"].X > grid.["A"].X)
+
+        // Cyclic graph falls back to BFS layers without throwing
+        let cyclic =
+            Graph.create
+                nodeId
+                edgeEndpoints
+                [ mkNode "1" "1"; mkNode "2" "2" ]
+                [ mkEdge "1" "2" 1.0; mkEdge "2" "1" 1.0 ]
+        let cyclicLayers = GraphLayout.longestDagLayers id None cyclic
+        Assert.Equal(2, cyclicLayers.Count)

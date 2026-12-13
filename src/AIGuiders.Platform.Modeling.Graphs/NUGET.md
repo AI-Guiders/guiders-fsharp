@@ -17,8 +17,10 @@ Pure, zero-IO parametric Graph and ordered Syntax-Tree kernel for F# — indexed
   - `empty`, `ofOps`, `compose`, `apply`, `invertAgainst`, `diff`, `equivalent`
 - Declarative validation (`GraphValidation`):
   - `SortRule<'EdgeKind, 'NodeSort>`, `compileSortRules`, `requireClosedEndpoints`, `validateEdgeSorts`, `validateEdgeSortsWith`, `forbidCycles`, `validateNodes`, `validateAll`
-- Zero-IO projections (`GraphProjection`):
-  - `toMermaid`, `toDot`, `toDocument` (`GraphDocument<'NodeDto, 'EdgeDto>`), `sanitizeId`
+- Pure, zero-IO projections (`GraphProjection`):
+  - `toMermaid` (with `MermaidLayout.Default | Elk` and per-edge `EdgeStyle` / `linkStyle`), `toSvg` (standalone layered SVG via `GraphLayout.packGrid`), `toDot`, `toDocument` (`GraphDocument<'NodeDto, 'EdgeDto>`), `sanitizeId`
+- Layered DAG layout (`GraphLayout`):
+  - `weakComponents`, `longestDagLayers`, `orderLayersBarycenter`, `layoutComponents`, `packGrid`
 - Ordered syntax/CST tree (`SyntaxTree`):
   - `SyntaxNode<'Kind, 'Token, 'Trivia, 'Span>` and `Tree<'Kind, 'Token, 'Trivia, 'Span>`
   - `leaf`, `node`, `withTrivia`, `fold`, `cata`, `mapKind`, `mapTokens`, `mapSpan`, `descendants`, `leaves`, `tokens`, `findDeepestAt`, `findAll`, `pathTo`, `toGraph`

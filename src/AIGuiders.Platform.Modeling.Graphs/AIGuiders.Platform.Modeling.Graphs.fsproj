@@ -3,7 +3,7 @@
     <TargetFramework>net11.0</TargetFramework>
     <RootNamespace>AIGuiders.Platform.Modeling.Graphs</RootNamespace>
     <AssemblyName>AIGuiders.Platform.Modeling.Graphs</AssemblyName>
-    <Description>Pure, zero-IO parametric Graph and ordered Syntax-Tree kernel (traversal, Tarjan SCC, topological sort, patch/diff, sort-law validation, and Mermaid/DOT/DTO projections).</Description>
+    <Description>Pure, zero-IO parametric Graph and ordered Syntax-Tree kernel (traversal, Tarjan SCC, topological sort, layered DAG layout, patch/diff, sort-law validation, and Mermaid/ELK/SVG/DOT/DTO projections).</Description>
     <PackageId>AIGuiders.Platform.Modeling.Graphs</PackageId>
   </PropertyGroup>
   <ItemGroup>
@@ -11,6 +11,7 @@
     <Compile Include="GraphTraversal.fs" />
     <Compile Include="GraphPatch.fs" />
     <Compile Include="GraphValidation.fs" />
+    <Compile Include="GraphLayout.fs" />
     <Compile Include="GraphProjection.fs" />
     <Compile Include="SyntaxTree.fs" />
   </ItemGroup>
