@@ -1,5 +1,6 @@
 namespace AIGuiders.Platform.Modeling.Ide.Session
 
+open AIGuiders.Platform.Modeling.Graphs
 open AIGuiders.Platform.Modeling.Paths
 
 type DesignTimeLoadPolicy =
@@ -83,3 +84,26 @@ module SolutionGraph =
             | _ -> ()
 
         { graph with Relations = graph.Relations @ (additions |> Seq.toList) }
+
+    /// Project a <see cref="SolutionGraph"/> directly into an indexed <see cref="Graph{Id, Node, Edge}"/> over project references.
+    let toProjectGraph (graph: SolutionGraph) : Graph<ProjectId, ProjectNode, Relation> =
+        let bindings =
+            graph.Relations
+            |> List.choose (fun rel ->
+                if rel.Type = RelationType.ProjectRef then
+                    match rel.From, rel.To with
+                    | GraphNodeRef.SessionProject fromId, GraphNodeRef.SessionProject toId ->
+                        Some { From = fromId; To = toId; Edge = rel }
+                    | _ -> None
+                else
+                    None)
+
+        Graph.ofBindings (fun p -> p.Id) graph.Projects bindings
+
+    /// Deterministic topological project order (falls back to node map order if cycles exist).
+    let topologicalProjectOrder (graph: SolutionGraph) : ProjectId list =
+        let projected = toProjectGraph graph
+
+        match GraphTraversal.topologicalSort projected with
+        | Ok ordered -> ordered
+        | Error _ -> Graph.nodeIds projected
