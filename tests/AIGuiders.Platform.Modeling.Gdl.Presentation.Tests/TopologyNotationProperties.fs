@@ -16,11 +16,18 @@ module TopologyNotationProperties =
     // --- generators ---
 
     let genChannel : Gen<string> =
-        Gen.nonEmptyListOf (Gen.elements ([ 'a' .. 'z' ] @ [ '0' .. '9' ] @ [ '_'; '-' ]))
-        |> Gen.map (fun cs -> System.String(Array.ofList cs))
+        gen {
+            let! first = Gen.elements [ 'a' .. 'z' ]
+            let! rest = Gen.listOf (Gen.elements ([ 'a' .. 'z' ] @ [ '0' .. '9' ] @ [ '_'; '-' ]))
+            return System.String(Array.ofList (first :: rest))
+        }
 
     let genSplitGroup : Gen<string> =
-        genChannel |> Gen.map (fun c -> $"({c})")
+        gen {
+            let! n = Gen.choose (1, 3)
+            let! chans = Gen.listOfLength n genChannel
+            return "(" + System.String.Join("+", chans) + ")"
+        }
 
     let genOneOfGroup : Gen<string> =
         gen {
@@ -35,21 +42,24 @@ module TopologyNotationProperties =
     /// Valid wires with their expected shape (arrangement, host count).
     let genValidWire : Gen<string * TopologyArrangement * int> =
         gen {
-            let! pick = Gen.choose (1, 6)
+            let! pick = Gen.choose (1, 7)
             match pick with
             | 1 -> return "single", TopologyArrangement.SingleSurfaceCompositional, 0
             | 2 ->
+                let! g = genSplitGroup
+                return g, TopologyArrangement.SingleSurfaceCompositional, 1
+            | 3 ->
                 let! g = genOneOfGroup
                 return g, TopologyArrangement.SingleHostOneOf, 1
-            | 3 ->
+            | 4 ->
                 let! a = genSplitGroup
                 let! b = genSplitGroup
                 return a + b, TopologyArrangement.MultiHost, 2
-            | 4 ->
+            | 5 ->
                 let! a = genOneOfGroup
                 let! b = genSplitGroup
                 return a + b, TopologyArrangement.MultiHost, 2
-            | 5 ->
+            | 6 ->
                 let! a = genSplitGroup
                 let! b = genOneOfGroup
                 return a + b, TopologyArrangement.MultiHost, 2
@@ -109,12 +119,62 @@ module TopologyNotationProperties =
             let r = TopologyNotation.parse $"({a}/{b}+{c})"
             (not r.IsSuccess) && r.Error.Value.Contains("Mixed"))
 
-    /// A single Split group is spatial split — rejected with guidance.
+    /// A single Split group parses as SingleSurfaceCompositional with one host.
     [<Property>]
-    let ``TOPO single-split: one dedicated group alone fails`` () =
-        Prop.forAll (Arb.fromGen genChannel) (fun c ->
-            let r = TopologyNotation.parse $"({c})"
-            (not r.IsSuccess) && r.Error.Value.Contains("spatial split"))
+    let ``TOPO single-split: one split group parses as SingleSurfaceCompositional`` () =
+        Prop.forAll (Arb.fromGen genSplitGroup) (fun wire ->
+            let r = TopologyNotation.parse wire
+            r.IsSuccess
+            && (match r.Topology with
+                | Some t ->
+                    t.Arrangement = TopologyArrangement.SingleSurfaceCompositional
+                    && t.HostCount = 1
+                    && t.Hosts.[0].Compose = ZoneComposeKind.Split
+                | None -> false))
+
+    /// CascadeIDE full presentation grammar parity: (F), (P+F+M), weights, (P+M)(F), custom grammar tokens.
+    [<Xunit.Fact>]
+    let ``TOPO full grammar: single (F), split (P+F+M), weighted, two-host (P+M)(F), custom grammar`` () =
+        let singleF = TopologyNotation.parse "(F)"
+        Xunit.Assert.True(singleF.IsSuccess, singleF.Error |> Option.defaultValue "")
+        Xunit.Assert.Equal(TopologyArrangement.SingleSurfaceCompositional, singleF.Topology.Value.Arrangement)
+        Xunit.Assert.Equal(1, singleF.Topology.Value.HostCount)
+        Xunit.Assert.Equal(AttentionDisplayRole.Forward, singleF.Topology.Value.Hosts.[0].Role)
+
+        let pfm = TopologyNotation.parse "(P+F+M)"
+        Xunit.Assert.True(pfm.IsSuccess, pfm.Error |> Option.defaultValue "")
+        Xunit.Assert.Equal(TopologyArrangement.SingleSurfaceCompositional, pfm.Topology.Value.Arrangement)
+        Xunit.Assert.Equal(AttentionDisplayRole.Forward, pfm.Topology.Value.Hosts.[0].Role)
+        Xunit.Assert.Equal<string list>([ "p"; "f"; "m" ], pfm.Topology.Value.Hosts.[0].ChannelStack)
+
+        let weighted = TopologyNotation.parse "(0.2P + 0.3F + 0.5M)"
+        Xunit.Assert.True(weighted.IsSuccess, weighted.Error |> Option.defaultValue "")
+        Xunit.Assert.Equal<string list>([ "p"; "f"; "m" ], weighted.Topology.Value.Hosts.[0].ChannelStack)
+
+        let pmF = TopologyNotation.parse "(P+M)(F)"
+        Xunit.Assert.True(pmF.IsSuccess, pmF.Error |> Option.defaultValue "")
+        Xunit.Assert.Equal(TopologyArrangement.MultiHost, pmF.Topology.Value.Arrangement)
+        Xunit.Assert.Equal(2, pmF.Topology.Value.HostCount)
+        Xunit.Assert.Equal(AttentionDisplayRole.Pfd, pmF.Topology.Value.Hosts.[0].Role)
+        Xunit.Assert.Equal<string list>([ "p"; "m" ], pmF.Topology.Value.Hosts.[0].ChannelStack)
+        Xunit.Assert.Equal(AttentionDisplayRole.Forward, pmF.Topology.Value.Hosts.[1].Role)
+
+        let badSum = TopologyNotation.parse "(0.5P+0.5F+0.5M)"
+        Xunit.Assert.False(badSum.IsSuccess)
+
+        let singleWeight = TopologyNotation.parse "(1M)"
+        Xunit.Assert.False(singleWeight.IsSuccess)
+
+        let oneOfWeight = TopologyNotation.parse "(0.3P/0.7M)(F)"
+        Xunit.Assert.False(oneOfWeight.IsSuccess)
+
+        let customGrammar =
+            TopologyGrammar.FromSettings("[]", "|", ";", "Pfd", "Lob", "Mfd")
+        let custom = TopologyNotation.parseWithGrammar customGrammar "[Pfd;Lob]|[Mfd]"
+        Xunit.Assert.True(custom.IsSuccess, custom.Error |> Option.defaultValue "")
+        Xunit.Assert.Equal(2, custom.Topology.Value.HostCount)
+        Xunit.Assert.Equal(AttentionDisplayRole.Forward, custom.Topology.Value.Hosts.[0].Role)
+        Xunit.Assert.Equal(AttentionDisplayRole.Mfd, custom.Topology.Value.Hosts.[1].Role)
 
     /// Totality: parse never throws on arbitrary junk; Ok implies 0–3 hosts; blank fails.
     [<Property>]
