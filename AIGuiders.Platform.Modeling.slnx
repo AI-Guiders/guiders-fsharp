@@ -1,13 +1,13 @@
 <Solution>
   <Folder Name="/src/">
-    <Project Path="src/AIGuiders.Platform.Modeling.Gdl.Command.Binding/AIGuiders.Platform.Modeling.Gdl.Command.Binding.fsproj" />
-    <Project Path="src/AIGuiders.Platform.Modeling.Gdl.Command/AIGuiders.Platform.Modeling.Gdl.Command.fsproj" />
+    <Project Path="src/AIGuiders.Platform.Modeling.Command/AIGuiders.Platform.Modeling.Command.fsproj" />
+    <Project Path="src/AIGuiders.Platform.Modeling.Command.Binding/AIGuiders.Platform.Modeling.Command.Binding.fsproj" />
+    <Project Path="src/AIGuiders.Platform.Modeling.Command.Melody/AIGuiders.Platform.Modeling.Command.Melody.fsproj" />
     <Project Path="src/AIGuiders.Platform.Modeling.Gdl.Core/AIGuiders.Platform.Modeling.Gdl.Core.fsproj" />
     <Project Path="src/AIGuiders.Platform.Modeling.Gdl.Validation/AIGuiders.Platform.Modeling.Gdl.Validation.fsproj" />
     <Project Path="src/AIGuiders.Platform.Modeling.Agent/AIGuiders.Platform.Modeling.Agent.fsproj" />
     <Project Path="src/AIGuiders.Platform.Modeling.Gdl.Authoring/AIGuiders.Platform.Modeling.Gdl.Authoring.fsproj" />
     <Project Path="src/AIGuiders.Platform.Modeling.Presentation/AIGuiders.Platform.Modeling.Presentation.fsproj" />
-    <Project Path="src/AIGuiders.Platform.Modeling.Gdl.Presentation/AIGuiders.Platform.Modeling.Gdl.Presentation.fsproj" />
     <Project Path="src/AIGuiders.Platform.Modeling.Gdl.Parse.Deck/AIGuiders.Platform.Modeling.Gdl.Parse.Deck.fsproj" />
     <Project Path="src/AIGuiders.Platform.Modeling.Cockpit.DataBus/AIGuiders.Platform.Modeling.Cockpit.DataBus.fsproj" />
     <Project Path="src/AIGuiders.Platform.Modeling.Cockpit.Las/AIGuiders.Platform.Modeling.Cockpit.Las.fsproj" />
@@ -30,7 +30,6 @@
     <Project Path="src/AIGuiders.Platform.Modeling.Gdl.Expression/AIGuiders.Platform.Modeling.Gdl.Expression.fsproj" />
   
     <Project Path="src/AIGuiders.Platform.Modeling.LanguageIntelligence.Relations/AIGuiders.Platform.Modeling.LanguageIntelligence.Relations.fsproj" />
-    <Project Path="src/AIGuiders.Platform.Modeling.Gdl.Command.Melody/AIGuiders.Platform.Modeling.Gdl.Command.Melody.fsproj" />
     <Project Path="src/AIGuiders.Platform.Modeling.Gdl.Parse.Catalog/AIGuiders.Platform.Modeling.Gdl.Parse.Catalog.fsproj" />
     <Project Path="src/AIGuiders.Platform.Modeling.Gdl.Parse.Config/AIGuiders.Platform.Modeling.Gdl.Parse.Config.fsproj" />
     <Project Path="src/AIGuiders.Platform.Modeling.Gdl.Parse.IdeSession/AIGuiders.Platform.Modeling.Gdl.Parse.IdeSession.fsproj" />

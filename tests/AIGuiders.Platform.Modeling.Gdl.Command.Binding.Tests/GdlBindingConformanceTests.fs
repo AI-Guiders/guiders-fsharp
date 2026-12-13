@@ -4,7 +4,7 @@ open System
 open System.Collections.Generic
 open Xunit
 open AIGuiders.Platform.Modeling.Notations.Keyboard
-open AIGuiders.Platform.Modeling.Gdl.Command.Binding
+open AIGuiders.Platform.Modeling.Command.Binding
 
 [<Fact>]
 let ``FromFlatEntry: command key keeps Command target and trims`` () =

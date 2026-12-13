@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>AIGuiders.Platform.Modeling.Command.Melody</RootNamespace>
+    <AssemblyName>AIGuiders.Platform.Modeling.Command.Melody</AssemblyName>
+    <Description>Melody modeling: articulation, line profiles, steps, descriptor (IR.Melody port).</Description>
+    <PackageId>AIGuiders.Platform.Modeling.Command.Melody</PackageId>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="MelodyModel.fs" />
+  </ItemGroup>
+</Project>

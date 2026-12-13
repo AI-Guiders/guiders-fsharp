@@ -16,6 +16,5 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\AIGuiders.Platform.Modeling.Presentation\AIGuiders.Platform.Modeling.Presentation.fsproj" />
-    <ProjectReference Include="..\..\src\AIGuiders.Platform.Modeling.Gdl.Presentation\AIGuiders.Platform.Modeling.Gdl.Presentation.fsproj" />
   </ItemGroup>
 </Project>

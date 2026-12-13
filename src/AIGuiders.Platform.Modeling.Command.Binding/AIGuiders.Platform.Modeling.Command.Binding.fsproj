@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>AIGuiders.Platform.Modeling.Command.Binding</RootNamespace>
+    <AssemblyName>AIGuiders.Platform.Modeling.Command.Binding</AssemblyName>
+    <Description>Binding modeling: descriptor, target kinds, well-known keys, normalized gesture entry (IR.Binding port).</Description>
+    <PackageId>AIGuiders.Platform.Modeling.Command.Binding</PackageId>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="BindingModel.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\AIGuiders.Platform.Modeling.Notations.Keyboard\AIGuiders.Platform.Modeling.Notations.Keyboard.fsproj" />
+  </ItemGroup>
+</Project>

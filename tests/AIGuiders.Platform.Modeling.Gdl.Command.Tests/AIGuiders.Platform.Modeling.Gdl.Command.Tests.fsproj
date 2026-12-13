@@ -12,6 +12,6 @@
     <Compile Include="GdlCommandConformanceTests.fs" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\src\AIGuiders.Platform.Modeling.Gdl.Command\AIGuiders.Platform.Modeling.Gdl.Command.fsproj" />
+    <ProjectReference Include="..\..\src\AIGuiders.Platform.Modeling.Command\AIGuiders.Platform.Modeling.Command.fsproj" />
   </ItemGroup>
 </Project>

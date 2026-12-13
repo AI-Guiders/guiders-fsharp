@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>AIGuiders.Platform.Modeling.Command</RootNamespace>
+    <AssemblyName>AIGuiders.Platform.Modeling.Command</AssemblyName>
+    <Description>Command modeling: descriptor, arg-tail policy, catalog route entry (IR.Command port).</Description>
+    <PackageId>AIGuiders.Platform.Modeling.Command</PackageId>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="CommandModel.fs" />
+    <Compile Include="CommandArgTailPolicy.fs" />
+    <Compile Include="CatalogRouteEntry.fs" />
+  </ItemGroup>
+</Project>

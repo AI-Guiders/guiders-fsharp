@@ -1,4 +1,4 @@
-namespace AIGuiders.Platform.Modeling.Gdl.Command
+namespace AIGuiders.Platform.Modeling.Command
 
 open System
 open System.Collections.Generic
