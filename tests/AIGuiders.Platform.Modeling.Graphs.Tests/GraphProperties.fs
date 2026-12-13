@@ -173,3 +173,28 @@ module GraphProperties =
             let forwardApplied = GraphPatch.apply d.Forward g1
             let backwardApplied = GraphPatch.apply d.Backward g2
             GraphPatch.equivalent forwardApplied g2 && GraphPatch.equivalent backwardApplied g1)
+
+    [<Property>]
+    let ``GraphLayout places every node once, preserves DAG forward layers, and assigns dense unique rows`` () =
+        Prop.forAll (Arb.fromGen genDagGraph) (fun g ->
+            let comps = GraphLayout.layoutComponents string None g
+            let placedNodes = comps |> List.collect (fun c -> c.PlacedNodes)
+            let placedMap = placedNodes |> List.map (fun n -> n.Id, n) |> Map.ofList
+            let allPresent =
+                placedNodes.Length = g.NodeCount &&
+                (Graph.nodeIds g |> List.forall (fun id -> Map.containsKey id placedMap))
+            let edgesForward =
+                g.Bindings
+                |> List.forall (fun b ->
+                    let nf = Map.find b.From placedMap
+                    let nt = Map.find b.To placedMap
+                    nf.ComponentIndex = nt.ComponentIndex && nf.Layer < nt.Layer)
+            let denseRows =
+                placedNodes
+                |> List.groupBy (fun n -> n.ComponentIndex, n.Layer)
+                |> List.forall (fun (_, group) ->
+                    let rows = group |> List.map (fun n -> n.Row) |> List.sort
+                    rows = [ 0 .. group.Length - 1 ])
+            let grid = GraphLayout.packGrid (GraphLayout.defaultGridOptions string) g
+            let gridCoversAll = grid.Count = g.NodeCount
+            allPresent && edgesForward && denseRows && gridCoversAll)
