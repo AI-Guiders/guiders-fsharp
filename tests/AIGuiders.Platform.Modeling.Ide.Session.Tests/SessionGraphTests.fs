@@ -121,3 +121,20 @@ type SessionGraphTests() =
         Assert.True(LifecyclePhase.canAdvanceTo Unloaded DesignTime)
         Assert.True(LifecyclePhase.canAdvanceTo DesignTime CompileTime)
         Assert.False(LifecyclePhase.canAdvanceTo CompileTime DesignTime)
+
+    [<Fact>]
+    member _.``SolutionGraph toProjectGraph and topologicalProjectOrder project project references``() =
+        let app = Samples.fsharpProject
+        let lib = Samples.csharpProject
+        let rel =
+            { From = GraphNodeRef.SessionProject app.Id
+              Type = RelationType.ProjectRef
+              To = GraphNodeRef.SessionProject lib.Id
+              Scope = SessionG
+              Attributes = RelationAttributes.empty }
+        let sg = SolutionGraph.create (LogicalPath.Create @"D:\repo\App.slnx") [ app; lib ] [ rel ]
+        let projected = SolutionGraph.toProjectGraph sg
+        Assert.Equal(2, projected.NodeCount)
+        Assert.Equal(1, projected.EdgeCount)
+        let order = SolutionGraph.topologicalProjectOrder sg
+        Assert.Equal<ProjectId>([ app.Id; lib.Id ], order)
