@@ -1,5 +1,6 @@
 namespace AIGuiders.Platform.Modeling.Ide.Session
 
+open AIGuiders.Platform.Modeling.Core.Identity
 open AIGuiders.Platform.Modeling.Graphs
 open AIGuiders.Platform.Modeling.Paths
 
@@ -16,10 +17,33 @@ module SessionPolicy =
         { DesignTimeLoad = Lazy
           EvictOnClose = true }
 
+/// Node payload inside the unified session graph (projects, capabilities, and relation endpoints).
+type SolutionGraphNode =
+    | Project of ProjectNode
+    | Capability of ProjectId * CapabilityNode
+    | Ref of GraphNodeRef
+
+module SolutionGraphNode =
+    let refOf =
+        function
+        | Project p -> GraphNodeRef.SessionProject p.Id
+        | Capability(pid, cap) -> GraphNodeRef.SessionCapability(pid, cap.Kind)
+        | Ref r -> r
+
 type SolutionGraph =
     { Anchor: LogicalPath
-      Projects: ProjectNode list
-      Relations: Relation list }
+      Graph: Graph<GraphNodeRef, SolutionGraphNode, Relation> }
+
+    member this.Projects : ProjectNode list =
+        this.Graph.Nodes
+        |> Map.values
+        |> Seq.choose (function
+            | SolutionGraphNode.Project p -> Some p
+            | _ -> None)
+        |> Seq.toList
+
+    member this.Relations : Relation list =
+        this.Graph.Edges
 
 type SolutionSession =
     { Graph: SolutionGraph
@@ -35,10 +59,40 @@ module SolutionSession =
     let withPhase phase (session: SolutionSession) = { session with Phase = phase }
 
 module SolutionGraph =
-    let create (anchor: LogicalPath) projects relations =
+    let create (anchor: LogicalPath) (projects: ProjectNode list) (relations: Relation list) : SolutionGraph =
+        let nodeMap =
+            let withProjectsAndCaps =
+                projects
+                |> List.fold
+                    (fun acc project ->
+                        let withProj =
+                            Map.add (GraphNodeRef.SessionProject project.Id) (SolutionGraphNode.Project project) acc
+
+                        project.Capabilities
+                        |> List.fold
+                            (fun accCap cap ->
+                                Map.add
+                                    (GraphNodeRef.SessionCapability(project.Id, cap.Kind))
+                                    (SolutionGraphNode.Capability(project.Id, cap))
+                                    accCap)
+                            withProj)
+                    Map.empty
+
+            relations
+            |> List.fold
+                (fun acc rel ->
+                    let addIfMissing ref m =
+                        if Map.containsKey ref m then m else Map.add ref (SolutionGraphNode.Ref ref) m
+
+                    acc |> addIfMissing rel.From |> addIfMissing rel.To)
+                withProjectsAndCaps
+
+        let bindings =
+            relations
+            |> List.map (fun rel -> { From = rel.From; To = rel.To; Edge = rel })
+
         { Anchor = anchor
-          Projects = projects
-          Relations = relations }
+          Graph = Graph.ofBindings SolutionGraphNode.refOf (Map.values nodeMap) bindings }
 
     let projectRefEdges (graph: SolutionGraph) =
         graph.Relations |> List.filter (fun r -> r.Type = RelationType.ProjectRef)
@@ -51,7 +105,9 @@ module SolutionGraph =
             | _ -> false)
 
     let tryFindProject id (graph: SolutionGraph) =
-        graph.Projects |> List.tryFind (fun p -> p.Id = id)
+        match Map.tryFind (GraphNodeRef.SessionProject id) graph.Graph.Nodes with
+        | Some(SolutionGraphNode.Project p) -> Some p
+        | _ -> None
 
     let nodeIds (graph: SolutionGraph) =
         seq {
@@ -67,43 +123,29 @@ module SolutionGraph =
 
     /// Append validated dependency/correspondence edges without duplicating existing identities.
     let mergeRelations (incoming: Relation list) (graph: SolutionGraph) =
-        let mutable seen =
-            graph.Relations
-            |> List.map relationIdentity
-            |> Set.ofList
+        let valid =
+            incoming
+            |> List.filter (fun rel -> RelationGraph.validateRelation rel |> Result.isOk)
 
-        let additions = ResizeArray()
+        if List.isEmpty valid then
+            graph
+        else
+            let endpointNodes =
+                valid
+                |> Seq.collect (fun rel -> [ rel.From; rel.To ])
+                |> Seq.distinct
+                |> Seq.map SolutionGraphNode.Ref
 
-        for relation in incoming do
-            let key = relationIdentity relation
+            let incomingGraph =
+                Graph.create
+                    SolutionGraphNode.refOf
+                    (fun (rel: Relation) -> rel.From, rel.To)
+                    endpointNodes
+                    valid
 
-            match RelationGraph.validateRelation relation with
-            | Ok () when not (Set.contains key seen) ->
-                additions.Add relation
-                seen <- Set.add key seen
-            | _ -> ()
+            { graph with
+                Graph = Graph.merge (fun b -> relationIdentity b.Edge) graph.Graph incomingGraph }
 
-        { graph with Relations = graph.Relations @ (additions |> Seq.toList) }
-
-    /// Project a <see cref="SolutionGraph"/> directly into an indexed <see cref="Graph{Id, Node, Edge}"/> over project references.
-    let toProjectGraph (graph: SolutionGraph) : Graph<ProjectId, ProjectNode, Relation> =
-        let bindings =
-            graph.Relations
-            |> List.choose (fun rel ->
-                if rel.Type = RelationType.ProjectRef then
-                    match rel.From, rel.To with
-                    | GraphNodeRef.SessionProject fromId, GraphNodeRef.SessionProject toId ->
-                        Some { From = fromId; To = toId; Edge = rel }
-                    | _ -> None
-                else
-                    None)
-
-        Graph.ofBindings (fun p -> p.Id) graph.Projects bindings
-
-    /// Deterministic topological project order (falls back to node map order if cycles exist).
-    let topologicalProjectOrder (graph: SolutionGraph) : ProjectId list =
-        let projected = toProjectGraph graph
-
-        match GraphTraversal.topologicalSort projected with
-        | Ok ordered -> ordered
-        | Error _ -> Graph.nodeIds projected
+    /// Unified <see cref="Graph{Id, Node, Edge}"/> view of <paramref name="graph"/>.
+    let toGraph (graph: SolutionGraph) : Graph<GraphNodeRef, SolutionGraphNode, Relation> =
+        graph.Graph

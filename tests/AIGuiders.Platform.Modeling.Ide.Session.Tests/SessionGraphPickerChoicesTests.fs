@@ -30,7 +30,7 @@ type SessionGraphPickerChoicesTests() =
             { runtime with
                 Session =
                     { runtime.Session with
-                        Graph = { graph with Relations = relation :: graph.Relations } } }
+                        Graph = SolutionGraph.create graph.Anchor graph.Projects (relation :: graph.Relations) } }
 
         let choices = SessionGraphPickerChoices.semanticSymbolPickerChoices runtimeWithRelation
 

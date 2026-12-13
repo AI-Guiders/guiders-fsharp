@@ -12,6 +12,7 @@ type NodeSort =
     | SemanticSymbol
     | Artifact
 
+[<StructuralEquality; StructuralComparison>]
 type GraphNodeRef =
     | SessionProject of ProjectId
     | SessionCapability of ProjectId * CapabilityKind

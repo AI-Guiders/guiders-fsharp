@@ -1,6 +1,8 @@
 namespace AIGuiders.Platform.Modeling.Ide.Session.Tests
 
 open Xunit
+open AIGuiders.Platform.Modeling.Graphs
+open AIGuiders.Platform.Modeling.LanguageIntelligence.Relations
 open AIGuiders.Platform.Modeling.Paths
 open AIGuiders.Platform.Modeling.Ide.Session
 
@@ -123,18 +125,33 @@ type SessionGraphTests() =
         Assert.False(LifecyclePhase.canAdvanceTo CompileTime DesignTime)
 
     [<Fact>]
-    member _.``SolutionGraph toProjectGraph and topologicalProjectOrder project project references``() =
+    member _.``SolutionGraph Graph unifies projects, capabilities, documents, and relations``() =
         let app = Samples.fsharpProject
         let lib = Samples.csharpProject
-        let rel =
+        let doc = GraphNodeRef.Document(DocumentRef.File(LogicalPath.Create @"D:\repo\docs\arch.md"))
+        let spec = GraphNodeRef.Document(DocumentRef.File(LogicalPath.Create @"D:\repo\docs\spec.md"))
+        let relProj =
             { From = GraphNodeRef.SessionProject app.Id
               Type = RelationType.ProjectRef
               To = GraphNodeRef.SessionProject lib.Id
               Scope = SessionG
               Attributes = RelationAttributes.empty }
-        let sg = SolutionGraph.create (LogicalPath.Create @"D:\repo\App.slnx") [ app; lib ] [ rel ]
-        let projected = SolutionGraph.toProjectGraph sg
-        Assert.Equal(2, projected.NodeCount)
-        Assert.Equal(1, projected.EdgeCount)
-        let order = SolutionGraph.topologicalProjectOrder sg
-        Assert.Equal<ProjectId>([ app.Id; lib.Id ], order)
+        let relDoc =
+            { From = doc
+              Type = RelationType.Documents
+              To = spec
+              Scope = SessionG
+              Attributes = RelationAttributes.empty }
+        let sg = SolutionGraph.create (LogicalPath.Create @"D:\repo\App.slnx") [ app; lib ] [ relProj; relDoc ]
+        let g = sg.Graph
+        let expectedNodes = 2 + app.Capabilities.Length + lib.Capabilities.Length + 2
+        Assert.Equal(expectedNodes, g.NodeCount)
+        Assert.Equal(2, g.EdgeCount)
+        Assert.Equal(2, sg.Projects.Length)
+        Assert.Equal(2, sg.Relations.Length)
+        let projectOnly = Graph.filterNodes (fun _ node -> match node with SolutionGraphNode.Project _ -> true | _ -> false) g
+        Assert.Equal(2, projectOnly.NodeCount)
+        Assert.Equal(1, projectOnly.EdgeCount)
+        match GraphTraversal.topologicalSort projectOnly with
+        | Ok order -> Assert.Equal<GraphNodeRef>([ GraphNodeRef.SessionProject app.Id; GraphNodeRef.SessionProject lib.Id ], order)
+        | Error _ -> Assert.Fail("Expected acyclic project subgraph")

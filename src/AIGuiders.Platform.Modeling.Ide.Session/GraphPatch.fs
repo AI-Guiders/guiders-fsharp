@@ -80,44 +80,49 @@ module SessionPatch =
     let private applyProjectMutations (graph: SolutionGraph) (patch: GraphStructurePatch) =
         let removed = patch.ProjectsRemoved |> Set.ofList
 
-        let graphAfterRemoval =
+        let projectsAfterRemoval, relationsAfterRemoval =
             if Set.isEmpty removed then
-                graph
+                graph.Projects, graph.Relations
             else
-                { graph with
-                    Projects = graph.Projects |> List.filter (fun p -> not (Set.contains p.Id removed))
-                    Relations =
-                        graph.Relations
-                        |> List.filter (fun r ->
-                            match projectOfRef r.From, projectOfRef r.To with
-                            | Some fromPid, Some toPid ->
-                                not (Set.contains fromPid removed || Set.contains toPid removed)
-                            | Some fromPid, None -> not (Set.contains fromPid removed)
-                            | None, Some toPid -> not (Set.contains toPid removed)
-                            | None, None -> true) }
+                let ps = graph.Projects |> List.filter (fun p -> not (Set.contains p.Id removed))
 
-        let graphAfterAdds =
+                let rs =
+                    graph.Relations
+                    |> List.filter (fun r ->
+                        match projectOfRef r.From, projectOfRef r.To with
+                        | Some fromPid, Some toPid ->
+                            not (Set.contains fromPid removed || Set.contains toPid removed)
+                        | Some fromPid, None -> not (Set.contains fromPid removed)
+                        | None, Some toPid -> not (Set.contains toPid removed)
+                        | None, None -> true)
+
+                ps, rs
+
+        let projectsAfterAdds =
             if List.isEmpty patch.ProjectsAdded then
-                graphAfterRemoval
+                projectsAfterRemoval
             else
-                { graphAfterRemoval with
-                    Projects = graphAfterRemoval.Projects @ patch.ProjectsAdded }
+                projectsAfterRemoval @ patch.ProjectsAdded
 
-        if List.isEmpty patch.ProjectMetadataUpdates then
-            graphAfterAdds
+        let projects =
+            if List.isEmpty patch.ProjectMetadataUpdates then
+                projectsAfterAdds
+            else
+                let updates =
+                    patch.ProjectMetadataUpdates
+                    |> List.map (fun p -> p.Id, p)
+                    |> Map.ofList
+
+                projectsAfterAdds
+                |> List.map (fun p ->
+                    match Map.tryFind p.Id updates with
+                    | None -> p
+                    | Some updated -> updated)
+
+        if Set.isEmpty removed && List.isEmpty patch.ProjectsAdded && List.isEmpty patch.ProjectMetadataUpdates then
+            graph
         else
-            let updates =
-                patch.ProjectMetadataUpdates
-                |> List.map (fun p -> p.Id, p)
-                |> Map.ofList
-
-            { graphAfterAdds with
-                Projects =
-                    graphAfterAdds.Projects
-                    |> List.map (fun p ->
-                        match Map.tryFind p.Id updates with
-                        | None -> p
-                        | Some updated -> updated) }
+            SolutionGraph.create graph.Anchor projects relationsAfterRemoval
 
     let apply
         (graph: SolutionGraph)

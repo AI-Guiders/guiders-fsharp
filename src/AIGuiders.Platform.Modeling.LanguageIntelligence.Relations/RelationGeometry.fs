@@ -150,9 +150,37 @@ type DocumentPlace =
     | Obligation of AdrObligationId
     | Package of packageId: string * memberName: string option
 
+[<CustomEquality; CustomComparison>]
 type DocumentRef =
     | DocId of DocId
     | File of LogicalPath
+
+    override this.Equals o =
+        match o with
+        | :? DocumentRef as other ->
+            match this, other with
+            | DocId left, DocId right -> left = right
+            | File left, File right -> left = right
+            | _ -> false
+        | _ -> false
+
+    override this.GetHashCode() =
+        match this with
+        | DocId d -> hash (0, d)
+        | File p -> hash (1, p)
+
+    interface System.IComparable with
+        member this.CompareTo(other: obj) =
+            match other with
+            | :? DocumentRef as otherRef -> DocumentRef.Comparison(this, otherRef)
+            | _ -> invalidArg "other" "not a DocumentRef"
+
+    static member Comparison(left: DocumentRef, right: DocumentRef) =
+        match left, right with
+        | DocId l, DocId r -> compare l r
+        | DocId _, File _ -> -1
+        | File _, DocId _ -> 1
+        | File l, File r -> String.Compare(l.Value, r.Value, StringComparison.Ordinal)
 
 type Locus =
     | Syntax of doc: DocId * node: NodeId * span: TextSpan
