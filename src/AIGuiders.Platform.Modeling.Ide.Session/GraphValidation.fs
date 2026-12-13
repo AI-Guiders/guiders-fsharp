@@ -39,34 +39,23 @@ module GraphValidation =
         | _ -> None
 
     let private detectProjectCycle (graph: SolutionGraph) =
-        SolutionGraph.projectRefEdges graph
-        |> List.choose (fun r ->
-            match r.From, r.To with
-            | GraphNodeRef.SessionProject fromPid, GraphNodeRef.SessionProject toPid ->
-                Some { From = ProjectId.value fromPid; To = ProjectId.value toPid; Edge = r }
-            | _ -> None)
-        |> Graph.ofBindings fst []
+        Graph.filterEdges (fun b -> b.Edge.Type = RelationType.ProjectRef) graph.Graph
         |> GraphTraversal.findCycles
         |> List.tryHead
         |> Option.bind List.tryHead
+        |> Option.bind (function
+            | GraphNodeRef.SessionProject pid -> Some(ProjectId.value pid)
+            | _ -> None)
 
     let private detectRequiresCycle (graph: SolutionGraph) =
-        let nodeKey ref =
-            match ref with
-            | GraphNodeRef.SessionProject pid -> GraphNodeId.key (GraphNodeId.project pid)
-            | GraphNodeRef.SessionCapability(pid, kind) -> GraphNodeId.key (GraphNodeId.capability pid kind)
-            | _ -> ""
-
-        requiresRelations graph
-        |> List.choose (fun r ->
-            let fromK = nodeKey r.From
-            let toK = nodeKey r.To
-            if fromK = "" || toK = "" then None
-            else Some { From = fromK; To = toK; Edge = r })
-        |> Graph.ofBindings fst []
+        Graph.filterEdges (fun b -> b.Edge.Type = RelationType.Requires) graph.Graph
         |> GraphTraversal.findCycles
         |> List.tryHead
         |> Option.bind List.tryHead
+        |> Option.bind (function
+            | GraphNodeRef.SessionProject pid -> Some(GraphNodeId.key (GraphNodeId.project pid))
+            | GraphNodeRef.SessionCapability(pid, kind) -> Some(GraphNodeId.key (GraphNodeId.capability pid kind))
+            | _ -> None)
 
     let validate (graph: SolutionGraph) (registry: DocumentRegistry) =
         let issues = ResizeArray()

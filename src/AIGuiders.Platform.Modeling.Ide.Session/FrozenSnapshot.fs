@@ -1,6 +1,7 @@
 namespace AIGuiders.Platform.Modeling.Ide.Session
 
 open AIGuiders.Platform.Modeling.Core.Identity
+open AIGuiders.Platform.Modeling.Graphs
 open AIGuiders.Platform.Modeling.LanguageIntelligence.Relations
 
 type FreezeMode =
@@ -22,31 +23,12 @@ type FrozenTreeSnapshot =
 
 module FrozenSnapshot =
     let private dependencyClosure (graph: SolutionGraph) (root: ProjectId) =
-        let byFrom =
-            SolutionGraph.projectRefEdges graph
-            |> List.choose (fun r ->
-                match r.From, r.To with
-                | GraphNodeRef.SessionProject fromPid, GraphNodeRef.SessionProject toPid -> Some(fromPid, toPid)
-                | _ -> None)
-            |> List.groupBy fst
-            |> List.map (fun (k, edges) -> k, edges |> List.map snd)
-            |> Map.ofList
-
-        let rec visit seen queue =
-            match queue with
-            | [] -> seen |> Set.toList
-            | id :: rest when Set.contains id seen -> visit seen rest
-            | id :: rest ->
-                let seen' = Set.add id seen
-
-                let deps =
-                    match Map.tryFind id byFrom with
-                    | None -> []
-                    | Some xs -> xs
-
-                visit seen' (rest @ deps)
-
-        visit Set.empty [ root ]
+        Graph.filterEdges (fun b -> b.Edge.Type = RelationType.ProjectRef) graph.Graph
+        |> GraphTraversal.reachable TraversalDirection.Forward [ GraphNodeRef.SessionProject root ]
+        |> Set.toList
+        |> List.choose (function
+            | GraphNodeRef.SessionProject pid -> Some pid
+            | _ -> None)
 
     let resolveProjects (graph: SolutionGraph) (mode: FreezeMode) =
         match mode with
