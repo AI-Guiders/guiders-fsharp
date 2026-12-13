@@ -123,13 +123,13 @@ module TopologyNotation =
     // ── Host Assignment ─────────────────────────────────────────────────────────
 
     let private makeHost g index overrideRole (grp: GroupExpr) =
-        let channels = grp.Slots |> List.map (fun s -> s.Channel)
+        let zones = grp.Slots |> List.map (fun s -> s.Channel)
         let role =
             overrideRole
             |> Option.defaultWith (fun () ->
                 if grp.Compose = ZoneComposeKind.OneOf then AttentionDisplayRole.PmOneOf
-                else inferSplitRole g channels)
-        { HostIndex = index; HostId = $"host-{index}"; Role = role; Compose = grp.Compose; ChannelStack = channels; ActiveChannel = List.head channels }
+                else inferSplitRole g zones)
+        { HostIndex = index; HostId = $"host-{index}"; Role = role; Compose = grp.Compose; Zones = zones; ActiveZone = List.head zones }
 
     let private assignHosts g = function
         | [ grp ] when grp.Compose = ZoneComposeKind.OneOf -> Ok(TopologyArrangement.SingleHostOneOf, [ makeHost g 0 None grp ])
@@ -160,6 +160,25 @@ module TopologyNotation =
         if List.filter (fun h -> h.Role = role) all |> List.length <= 1 then baseId else $"{baseId}-{index}"
 
     // ── Public Entry Points ─────────────────────────────────────────────────────
+
+    let parseDisplayGroupsWithGrammar (grammar: TopologyGrammar) (wire: string) : Result<PresentationDisplayGroup list, string> =
+        if String.IsNullOrWhiteSpace wire then Error "Topology wire is empty."
+        else
+            let source = wire.Trim()
+            if source.Equals("single", StringComparison.OrdinalIgnoreCase) then Ok []
+            else
+                evalScreens grammar source
+                |> Result.map (List.map (fun grp ->
+                    { Compose = grp.Compose
+                      Slots =
+                        grp.Slots
+                        |> List.map (fun s ->
+                            { Zone = inferRole grammar s.Channel
+                              Weight = s.Weight
+                              Token = s.Channel }) }))
+
+    let parseDisplayGroups (wire: string) : Result<PresentationDisplayGroup list, string> =
+        parseDisplayGroupsWithGrammar TopologyGrammar.Default wire
 
     let parseWithGrammar (grammar: TopologyGrammar) (wire: string) : TopologyParseResult =
         if String.IsNullOrWhiteSpace wire then TopologyParseResult.Fail "Topology wire is empty."

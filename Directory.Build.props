@@ -6,7 +6,7 @@
     <Authors>AI Guiders</Authors>
     <Company>AI Guiders</Company>
     <Product>Guiders Platform Modeling</Product>
-    <Version>0.2.5</Version>
+    <Version>0.2.6</Version>
     <PackageLicenseFile>LICENSE</PackageLicenseFile>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <RepositoryUrl>https://github.com/AI-Guiders/guiders-fsharp</RepositoryUrl>

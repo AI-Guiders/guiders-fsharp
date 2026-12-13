@@ -36,8 +36,21 @@ type LogicalDisplayHost =
       HostId: string
       Role: AttentionDisplayRole
       Compose: ZoneComposeKind
-      ChannelStack: string list
-      ActiveChannel: string }
+      Zones: string list
+      ActiveZone: string }
+
+/// <summary>One attention zone placed onto a display host, with optional split weight (0..1).</summary>
+[<CLIMutable>]
+type PresentationZoneSlot =
+    { Zone: AttentionDisplayRole
+      Weight: double option
+      Token: string }
+
+/// <summary>Parsed display group before host-index assignment: composition kind + placed zones.</summary>
+[<CLIMutable>]
+type PresentationDisplayGroup =
+    { Compose: ZoneComposeKind
+      Slots: PresentationZoneSlot list }
 
 type PresentationTopology =
     { Arrangement: TopologyArrangement
