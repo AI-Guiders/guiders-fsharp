@@ -1,249 +1,219 @@
 namespace AIGuiders.Platform.Modeling.Gdl.Presentation
 
-open System.Text
+open System
+open System.Globalization
 
 [<RequireQualifiedAccess>]
 module TopologyNotation =
-    type private Group = { Stack: string list; Compose: ZoneComposeKind }
 
-    type private AssignResult =
-        { Arrangement: TopologyArrangement
-          Hosts: LogicalDisplayHost list }
+    // ── Operator & AST Algebra (inspired by DashSpec Operator/Circumfix) ────────
 
-    let rec parse (wire: string) =
-        if System.String.IsNullOrWhiteSpace wire then
-            TopologyParseResult.Fail "Topology wire is empty."
+    type private ZoneJoinOp =
+        | SplitOp
+        | OneOfOp
+
+    type private ZoneSlot = { Weight: double option; Channel: string }
+
+    type private HostGroup = { Compose: ZoneComposeKind; Slots: ZoneSlot list }
+
+    [<Literal>]
+    let private WeightSumTolerance = 1e-6
+
+    let private norm (s: string) = s.Trim().ToLowerInvariant()
+
+    let private startsAt (sep: string) (s: string) (i: int) =
+        sep.Length > 0
+        && i + sep.Length <= s.Length
+        && String.CompareOrdinal(s, i, sep, 0, sep.Length) = 0
+
+    let private inferRole (g: TopologyGrammar) (token: string) =
+        let n = norm token
+        let isId (id: string) = not (String.IsNullOrWhiteSpace id) && n = norm id
+
+        if isId g.ForwardZoneIdentifier then AttentionDisplayRole.Forward
+        elif isId g.PfdZoneIdentifier then AttentionDisplayRole.Pfd
+        elif isId g.MfdZoneIdentifier then AttentionDisplayRole.Mfd
         else
-            let source = wire.Trim()
+            match n with
+            | "f" | "forward" | "fwd" | "intercom" | "editor" | "work" -> AttentionDisplayRole.Forward
+            | "p" | "pfd" | "sit" | "report" | "plan" -> AttentionDisplayRole.Pfd
+            | "m" | "mfd" | "world" | "probe" | "shell" | "git" | "browser" | "mcp" -> AttentionDisplayRole.Mfd
+            | "alert" | "ecl" | "eicas" -> AttentionDisplayRole.Eicas
+            | _ -> AttentionDisplayRole.Unknown
 
-            if source.Equals("single", System.StringComparison.OrdinalIgnoreCase) then
-                TopologyParseResult.Ok
-                    { Arrangement = TopologyArrangement.SingleSurfaceCompositional
-                      Hosts = []
-                      SourceWire = source }
-            else
-                match parseGroups source with
-                | Error message -> TopologyParseResult.Fail message
-                | Ok [] -> TopologyParseResult.Fail "Topology wire has no host groups."
-                | Ok groups ->
-                    match assignHosts groups with
-                    | Error message -> TopologyParseResult.Fail message
-                    | Ok assign ->
-                        let hosts =
-                            assign.Hosts
-                            |> List.mapi (fun index host ->
-                                { host with
-                                    HostIndex = index
-                                    HostId = buildHostId host.Role index assign.Hosts })
-
-                        TopologyParseResult.Ok
-                            { Arrangement = assign.Arrangement
-                              Hosts = hosts
-                              SourceWire = source }
-
-    and private assignHosts (groups: Group list) : Result<AssignResult, string> =
-        match groups with
-        | [ g ] when g.Compose = ZoneComposeKind.OneOf ->
-            if List.length g.Stack < 2 then
-                Error "OneOf group needs at least two channels."
-            else
-                Ok
-                    { Arrangement = TopologyArrangement.SingleHostOneOf
-                      Hosts =
-                        [ { HostIndex = 0
-                            HostId = "host-0"
-                            Role = AttentionDisplayRole.PmOneOf
-                            Compose = ZoneComposeKind.OneOf
-                            ChannelStack = g.Stack
-                            ActiveChannel = List.head g.Stack } ] }
-        | [ _ ] ->
-            Error "Single () group with '+' is spatial split — use multi-host wire or 'single' + layout board."
-        | [ a; b ] when a.Compose <> ZoneComposeKind.OneOf && b.Compose <> ZoneComposeKind.OneOf ->
-            if List.length a.Stack = 1 && List.length b.Stack = 1 then
-                Ok
-                    { Arrangement = TopologyArrangement.MultiHost
-                      Hosts = [ hostFromGroup 0 a; hostFromGroup 1 b ] }
-            else
-                Error "Two dedicated hosts must have one channel each."
-        | [ a; b ] when a.Compose = ZoneComposeKind.OneOf <> (b.Compose = ZoneComposeKind.OneOf) ->
-            match hostFromGroupOrOneOf 0 a, hostFromGroupOrOneOf 1 b with
-            | Ok h0, Ok h1 -> Ok { Arrangement = TopologyArrangement.MultiHost; Hosts = [ h0; h1 ] }
-            | Error message, _ -> Error message
-            | _, Error message -> Error message
-        | [ _; _ ] ->
-            Error "Two-window topology needs one dedicated host and one OneOf (/) group, or two dedicated single-channel hosts."
-        | groups when List.length groups = 3 ->
-            assignThreeHosts groups
-        | _ ->
-            Error "Topology wire supports 1 OneOf group (single TopLevel), 2–3 multi-host groups, or 'single'."
-
-    and private hostFromGroup index (g: Group) =
-        { HostIndex = index
-          HostId = $"host-{index}"
-          Role = inferRole (List.head g.Stack)
-          Compose = ZoneComposeKind.Split
-          ChannelStack = g.Stack
-          ActiveChannel = List.head g.Stack }
-
-    and private hostFromGroupOrOneOf index (g: Group) =
-        if g.Compose = ZoneComposeKind.OneOf then
-            if List.length g.Stack < 2 then
-                Error "OneOf group needs at least two channels."
-            else
-                Ok
-                    { HostIndex = index
-                      HostId = $"host-{index}"
-                      Role = AttentionDisplayRole.PmOneOf
-                      Compose = ZoneComposeKind.OneOf
-                      ChannelStack = g.Stack
-                      ActiveChannel = List.head g.Stack }
-        elif List.length g.Stack <> 1 then
-            Error "Dedicated host group must contain a single channel."
+    let private inferSplitRole g stack =
+        if List.exists (fun s -> inferRole g s = AttentionDisplayRole.Forward) stack then
+            AttentionDisplayRole.Forward
         else
-            Ok(hostFromGroup index g)
+            inferRole g (List.head stack)
 
-    and private assignThreeHosts groups =
-        let rec loop remaining hosts groups =
-            match groups with
-            | [] -> Ok { Arrangement = TopologyArrangement.MultiHost; Hosts = List.rev hosts }
-            | g :: rest ->
-                if g.Compose = ZoneComposeKind.OneOf && List.length g.Stack < 2 then
-                    Error "OneOf group needs at least two channels."
+    let private isRoleTokenPrefix (g: TopologyGrammar) (rest: string) =
+        let matchesId (id: string) =
+            not (String.IsNullOrEmpty id)
+            && if id.Length = 1 then
+                   rest.Length >= 1 && Char.ToUpperInvariant rest.[0] = Char.ToUpperInvariant id.[0]
+               else
+                   rest.StartsWith(id, StringComparison.OrdinalIgnoreCase)
+
+        let stdChar =
+            rest.Length > 0
+            && (rest.Length = 1 || not (Char.IsLetterOrDigit rest.[1]))
+            && (match Char.ToLowerInvariant rest.[0] with 'p' | 'f' | 'm' -> true | _ -> false)
+
+        stdChar || matchesId g.PfdZoneIdentifier || matchesId g.ForwardZoneIdentifier || matchesId g.MfdZoneIdentifier
+
+    // ── Lexing Circumfix Groups & Zone Slots ────────────────────────────────────
+
+    let private readWeight (g: TopologyGrammar) (s: string) (i: int) =
+        if i >= s.Length || not (Char.IsDigit s.[i] || s.[i] = '.') then
+            None, i
+        else
+            let rec scan j hasDot =
+                if j < s.Length && (Char.IsDigit s.[j] || s.[j] = '.') then
+                    scan (j + 1) (hasDot || s.[j] = '.')
+                else j, hasDot
+
+            let j, hasDot = scan i false
+            if j >= s.Length then None, i
+            else
+                let ok, w = Double.TryParse(s.Substring(i, j - i), NumberStyles.Float, CultureInfo.InvariantCulture)
+                if ok && w > 0.0 && not (Double.IsNaN w || Double.IsInfinity w) && (hasDot || isRoleTokenPrefix g (s.Substring j)) then
+                    Some w, j
                 else
-                    let preferred = inferRole (List.head g.Stack)
+                    None, i
 
-                    let role =
-                        if Set.contains preferred remaining then
-                            preferred
-                        elif Set.contains AttentionDisplayRole.Forward remaining then
-                            AttentionDisplayRole.Forward
-                        elif Set.contains AttentionDisplayRole.Pfd remaining then
-                            AttentionDisplayRole.Pfd
-                        else
-                            AttentionDisplayRole.Mfd
+    let private readToken (g: TopologyGrammar) (zoneSep: string) (s: string) (i: int) =
+        let atBoundary after =
+            after >= s.Length || startsAt zoneSep s after || (zoneSep <> "/" && s.[after] = '/')
 
-                    if not (Set.contains role remaining) then
-                        Error "Could not assign Pfd/Forward/Mfd roles to three hosts."
-                    else
-                        let remaining = Set.remove role remaining
+        let custom =
+            [ g.PfdZoneIdentifier; g.ForwardZoneIdentifier; g.MfdZoneIdentifier ]
+            |> List.filter (not << String.IsNullOrWhiteSpace)
+            |> List.sortByDescending (fun id -> id.Length)
+            |> List.tryPick (fun id ->
+                if id.Length = 1 && i < s.Length && Char.ToUpperInvariant s.[i] = Char.ToUpperInvariant id.[0] && atBoundary (i + 1) then
+                    Some(s.Substring(i, 1), i + 1)
+                elif id.Length > 1 && startsAt id s i && atBoundary (i + id.Length) then
+                    Some(id, i + id.Length)
+                else None)
 
-                        let scanRole =
-                            let candidate =
-                                if g.Compose = ZoneComposeKind.OneOf && List.length g.Stack > 1 && role <> AttentionDisplayRole.Forward then
-                                    AttentionDisplayRole.PmOneOf
-                                else
-                                    role
+        match custom with
+        | Some hit -> Some hit
+        | None ->
+            let rec scan j =
+                if j < s.Length && not (startsAt zoneSep s j) && not (zoneSep <> "/" && s.[j] = '/')
+                   && (Char.IsLetterOrDigit s.[j] || s.[j] = '_' || s.[j] = '-') then scan (j + 1)
+                else j
+            let j = scan i
+            if j = i then None else Some(s.Substring(i, j - i), j)
 
-                            if g.Compose = ZoneComposeKind.Split || List.length g.Stack = 1 then role else candidate
+    let private validateGroup (slots: ZoneSlot list) (seps: ZoneJoinOp list) : Result<HostGroup, string> =
+        let compose =
+            match seps with
+            | [] -> Ok ZoneComposeKind.Split
+            | h :: t when List.forall ((=) h) t ->
+                Ok(match h with SplitOp -> ZoneComposeKind.Split | OneOfOp -> ZoneComposeKind.OneOf)
+            | _ -> Error "Mixed '+' and '/' in one group."
 
-                        let host =
-                            { HostIndex = List.length hosts
-                              HostId = $"host-{List.length hosts}"
-                              Role = scanRole
-                              Compose = g.Compose
-                              ChannelStack = g.Stack
-                              ActiveChannel = List.head g.Stack }
+        compose
+        |> Result.bind (fun kind ->
+            let ws = slots |> List.map (fun s -> s.Weight)
+            match kind, ws with
+            | ZoneComposeKind.OneOf, _ when List.length slots < 2 -> Error "OneOf needs at least two channels."
+            | ZoneComposeKind.OneOf, _ when List.exists Option.isSome ws -> Error "OneOf ('/') cannot have weights."
+            | ZoneComposeKind.Split, [ Some _ ] -> Error "Single channel in a group cannot have a weight."
+            | ZoneComposeKind.Split, _ when List.exists Option.isSome ws && not (List.forall Option.isSome ws) ->
+                Error "Cannot mix weighted and unweighted channels in one group."
+            | ZoneComposeKind.Split, _ when List.forall Option.isSome ws ->
+                let sum = ws |> List.sumBy (Option.defaultValue 0.0)
+                if abs (sum - 1.0) <= WeightSumTolerance then Ok { Compose = kind; Slots = slots }
+                else Error $"Channel weights in a group must sum to 1.0, got {sum.ToString(CultureInfo.InvariantCulture)}."
+            | _ -> Ok { Compose = kind; Slots = slots })
 
-                        loop remaining (host :: hosts) rest
+    let private parseGroup (g: TopologyGrammar) (inner: string) : Result<HostGroup, string> =
+        if inner.Length = 0 then Error "Empty () group."
+        else
+            let zoneSep = if String.IsNullOrEmpty g.ZoneSeparator then "+" else g.ZoneSeparator
+            let rec step i slots seps =
+                let w, afterW = readWeight g inner i
+                match readToken g zoneSep inner afterW with
+                | None -> Error $"Bad channel token near position {afterW}."
+                | Some(tok, next) ->
+                    let slots' = { Weight = w; Channel = norm tok } :: slots
+                    if next >= inner.Length then validateGroup (List.rev slots') (List.rev seps)
+                    elif startsAt zoneSep inner next then
+                        let afterSep = next + zoneSep.Length
+                        if afterSep >= inner.Length then Error $"Bad channel token near position {afterSep}."
+                        else step afterSep slots' (SplitOp :: seps)
+                    elif zoneSep <> "/" && inner.[next] = '/' then
+                        let afterSep = next + 1
+                        if afterSep >= inner.Length then Error $"Bad channel token near position {afterSep}."
+                        else step afterSep slots' (OneOfOp :: seps)
+                    else Error $"Expected '/' or '{zoneSep}' after '{tok}'."
+            step 0 [] []
 
-        loop
-            (set
-                [ AttentionDisplayRole.Pfd
-                  AttentionDisplayRole.Forward
-                  AttentionDisplayRole.Mfd ])
-            []
+    let private parseGroups (g: TopologyGrammar) (text: string) : Result<HostGroup list, string> =
+        let rec skipSep i =
+            if i >= text.Length then i
+            elif startsAt g.ScreenSeparator text i then skipSep (i + g.ScreenSeparator.Length)
+            elif Char.IsWhiteSpace text.[i] then skipSep (i + 1)
+            else i
+
+        let rec findClose j =
+            if j >= text.Length then Error $"Missing '{g.ScreenClose}' in topology wire."
+            elif text.[j] = g.ScreenClose then Ok j
+            else findClose (j + 1)
+
+        let rec loop i acc =
+            let i' = skipSep i
+            if i' >= text.Length then Ok(List.rev acc)
+            elif text.[i'] <> g.ScreenOpen then Error $"Expected '{g.ScreenOpen}' at position {i'}."
+            else
+                findClose (i' + 1)
+                |> Result.bind (fun closeIdx ->
+                    let inner = text.Substring(i' + 1, closeIdx - i' - 1) |> Seq.filter (not << Char.IsWhiteSpace) |> Seq.toArray |> String
+                    parseGroup g inner |> Result.bind (fun grp -> loop (closeIdx + 1) (grp :: acc)))
+
+        loop 0 []
+
+    // ── Host Assignment Algebra ─────────────────────────────────────────────────
+
+    let private makeHost g index overrideRole (grp: HostGroup) =
+        let channels = grp.Slots |> List.map (fun s -> s.Channel)
+        let role =
+            match overrideRole with
+            | Some r -> r
+            | None when grp.Compose = ZoneComposeKind.OneOf -> AttentionDisplayRole.PmOneOf
+            | None -> inferSplitRole g channels
+        { HostIndex = index; HostId = $"host-{index}"; Role = role; Compose = grp.Compose; ChannelStack = channels; ActiveChannel = List.head channels }
+
+    let private assignHosts (g: TopologyGrammar) (groups: HostGroup list) =
+        let assignThree () =
+            let init = set [ AttentionDisplayRole.Pfd; AttentionDisplayRole.Forward; AttentionDisplayRole.Mfd ]
             groups
+            |> List.fold (fun st grp ->
+                st |> Result.bind (fun (rem, hosts) ->
+                    let channels = grp.Slots |> List.map (fun s -> s.Channel)
+                    let pref = if grp.Compose = ZoneComposeKind.Split then inferSplitRole g channels else inferRole g (List.head channels)
+                    let role =
+                        [ pref; AttentionDisplayRole.Forward; AttentionDisplayRole.Pfd; AttentionDisplayRole.Mfd ]
+                        |> List.find (fun r -> Set.contains r rem)
+                    let scanRole =
+                        if grp.Compose = ZoneComposeKind.OneOf && List.length grp.Slots > 1 && role <> AttentionDisplayRole.Forward then
+                            AttentionDisplayRole.PmOneOf
+                        else role
+                    Ok(Set.remove role rem, makeHost g (List.length hosts) (Some scanRole) grp :: hosts)))
+                (Ok(init, []))
+            |> Result.map (fun (_, rev) -> TopologyArrangement.MultiHost, List.rev rev)
 
-    and private parseGroups (text: string) : Result<Group list, string> =
-        let rec loop i groups =
-            if i >= text.Length then
-                Ok(List.rev groups)
-            elif text.[i] <> '(' then
-                Error $"Expected '(' at position {i}."
-            else
-                let mutable j = i + 1
-                let start = j
+        match groups with
+        | [ grp ] when grp.Compose = ZoneComposeKind.OneOf -> Ok(TopologyArrangement.SingleHostOneOf, [ makeHost g 0 None grp ])
+        | [ grp ] -> Ok(TopologyArrangement.SingleSurfaceCompositional, [ makeHost g 0 None grp ])
+        | [ a; b ] -> Ok(TopologyArrangement.MultiHost, [ makeHost g 0 None a; makeHost g 1 None b ])
+        | [ _; _; _ ] -> assignThree ()
+        | _ -> Error "Topology wire supports 1–3 host groups or 'single'."
 
-                while j < text.Length && text.[j] <> ')' do
-                    j <- j + 1
-
-                if j >= text.Length then
-                    Error "Missing ')' in topology wire."
-                else
-                    let inner = collapseWs (text.Substring(start, j - start))
-                    j <- j + 1
-
-                    match parseGroup inner with
-                    | Error message -> Error message
-                    | Ok parsed ->
-                        let k = skipWs text j
-                        loop k (parsed :: groups)
-
-        loop (skipWs text 0) []
-
-    and private parseGroup (inner: string) : Result<Group, string> =
-        if inner.Length = 0 then
-            Error "Empty () group."
-        else
-            let rec readTokens i stack compose =
-                if i >= inner.Length then
-                    let composeKind = defaultArg compose ZoneComposeKind.Split
-                    let stackList = List.rev stack
-
-                    if composeKind = ZoneComposeKind.OneOf && List.length stackList < 2 then
-                        Error "OneOf needs at least two channels."
-                    else
-                        Ok { Stack = stackList; Compose = composeKind }
-                else
-                    match tryReadToken inner i with
-                    | None, _ -> Error $"Bad channel token near position {i}."
-                    | Some tok, next ->
-                        let stack = normalize tok :: stack
-
-                        if next >= inner.Length then
-                            readTokens next stack compose
-                        elif inner.[next] = '/' then
-                            if compose = Some ZoneComposeKind.Split then
-                                Error "Mixed '+' and '/' in one group."
-                            else
-                                readTokens (next + 1) stack (Some ZoneComposeKind.OneOf)
-                        elif inner.[next] = '+' then
-                            if compose = Some ZoneComposeKind.OneOf then
-                                Error "Mixed '+' and '/' in one group."
-                            else
-                                readTokens (next + 1) stack (Some ZoneComposeKind.Split)
-                        else
-                            Error $"Expected '/' or '+' after '{tok}'."
-
-            readTokens 0 [] None
-
-    and private inferRole surface =
-        match normalize surface with
-        | "f"
-        | "forward"
-        | "fwd"
-        | "intercom"
-        | "editor"
-        | "work" -> AttentionDisplayRole.Forward
-        | "p"
-        | "pfd"
-        | "sit"
-        | "report"
-        | "plan" -> AttentionDisplayRole.Pfd
-        | "m"
-        | "mfd"
-        | "world"
-        | "probe"
-        | "shell"
-        | "git"
-        | "browser"
-        | "mcp" -> AttentionDisplayRole.Mfd
-        | "alert"
-        | "ecl"
-        | "eicas" -> AttentionDisplayRole.Eicas
-        | _ -> AttentionDisplayRole.Unknown
-
-    and private buildHostId role index all =
+    let private buildHostId role index all =
         let baseId =
             match role with
             | AttentionDisplayRole.Forward -> "forward"
@@ -252,36 +222,24 @@ module TopologyNotation =
             | AttentionDisplayRole.PmOneOf -> "pm-oneof"
             | AttentionDisplayRole.Eicas -> "eicas"
             | _ -> $"host-{index}"
+        if List.filter (fun h -> h.Role = role) all |> List.length <= 1 then baseId else $"{baseId}-{index}"
 
-        if List.filter (fun h -> h.Role = role) all |> List.length <= 1 then
-            baseId
+    // ── Public Entry Points ─────────────────────────────────────────────────────
+
+    let parseWithGrammar (grammar: TopologyGrammar) (wire: string) : TopologyParseResult =
+        if String.IsNullOrWhiteSpace wire then TopologyParseResult.Fail "Topology wire is empty."
         else
-            $"{baseId}-{index}"
+            let source = wire.Trim()
+            if source.Equals("single", StringComparison.OrdinalIgnoreCase) then
+                TopologyParseResult.Ok { Arrangement = TopologyArrangement.SingleSurfaceCompositional; Hosts = []; SourceWire = source }
+            else
+                parseGroups grammar source
+                |> Result.bind (function [] -> Error "Topology wire has no host groups." | gs -> assignHosts grammar gs)
+                |> function
+                    | Error message -> TopologyParseResult.Fail message
+                    | Ok(arrangement, rawHosts) ->
+                        let hosts = rawHosts |> List.mapi (fun i h -> { h with HostIndex = i; HostId = buildHostId h.Role i rawHosts })
+                        TopologyParseResult.Ok { Arrangement = arrangement; Hosts = hosts; SourceWire = source }
 
-    and private tryReadToken (s: string) i =
-        let start = i
-        let mutable j = i
-
-        while j < s.Length && (System.Char.IsLetterOrDigit(s.[j]) || s.[j] = '_' || s.[j] = '-') do
-            j <- j + 1
-
-        if j = start then None, i else Some(s.Substring(start, j - start)), j
-
-    and private normalize (s: string) = s.Trim().ToLowerInvariant()
-
-    and private collapseWs (span: string) =
-        let sb = StringBuilder(span.Length)
-
-        for c in span do
-            if not (System.Char.IsWhiteSpace c) then
-                sb.Append c |> ignore
-
-        sb.ToString()
-
-    and private skipWs (text: string) i =
-        let mutable j = i
-
-        while j < text.Length && System.Char.IsWhiteSpace(text.[j]) do
-            j <- j + 1
-
-        j
+    let parse (wire: string) : TopologyParseResult =
+        parseWithGrammar TopologyGrammar.Default wire
