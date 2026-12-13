@@ -73,7 +73,7 @@ module TopologyNotationProperties =
     let topologyShape (t: PresentationTopology) =
         t.Arrangement,
         t.Hosts
-        |> List.map (fun h -> h.Role, h.Compose, h.ChannelStack, h.ActiveChannel)
+        |> List.map (fun h -> h.Role, h.Compose, h.Zones, h.ActiveZone)
 
     // --- laws ---
 
@@ -98,8 +98,8 @@ module TopologyNotationProperties =
             | None -> true
             | Some t ->
                 let indicesOk = t.Hosts |> List.mapi (fun i h -> i, h) |> List.forall (fun (i, h) -> h.HostIndex = i)
-                let activeOk = t.Hosts |> List.forall (fun h -> h.ActiveChannel = List.head h.ChannelStack)
-                let oneOfOk = t.Hosts |> List.forall (fun h -> h.Compose <> ZoneComposeKind.OneOf || List.length h.ChannelStack >= 2)
+                let activeOk = t.Hosts |> List.forall (fun h -> h.ActiveZone = List.head h.Zones)
+                let oneOfOk = t.Hosts |> List.forall (fun h -> h.Compose <> ZoneComposeKind.OneOf || List.length h.Zones >= 2)
                 let idOk = t.Hosts |> List.forall (fun h -> h.HostId.Length > 0)
                 indicesOk && activeOk && oneOfOk && idOk)
 
@@ -139,13 +139,13 @@ module TopologyNotationProperties =
     [<Xunit.InlineData("(0.2P + 0.3F + 0.5M)", TopologyArrangement.SingleSurfaceCompositional, 1, AttentionDisplayRole.Forward, "p,f,m")>]
     [<Xunit.InlineData("(P+M)(F)", TopologyArrangement.MultiHost, 2, AttentionDisplayRole.Pfd, "p,m")>]
     [<Xunit.InlineData("(P+F)(M)", TopologyArrangement.MultiHost, 2, AttentionDisplayRole.Forward, "p,f")>]
-    let ``TOPO full grammar: valid wires`` (wire: string, arrangement: TopologyArrangement, hostCount: int, firstRole: AttentionDisplayRole, firstChannelsCsv: string) =
+    let ``TOPO full grammar: valid wires`` (wire: string, arrangement: TopologyArrangement, hostCount: int, firstRole: AttentionDisplayRole, firstZonesCsv: string) =
         let r = TopologyNotation.parse wire
         Xunit.Assert.True(r.IsSuccess, r.Error |> Option.defaultValue "")
         Xunit.Assert.Equal(arrangement, r.Topology.Value.Arrangement)
         Xunit.Assert.Equal(hostCount, r.Topology.Value.HostCount)
         Xunit.Assert.Equal(firstRole, r.Topology.Value.Hosts.[0].Role)
-        Xunit.Assert.Equal<string list>(firstChannelsCsv.Split(',') |> Array.toList, r.Topology.Value.Hosts.[0].ChannelStack)
+        Xunit.Assert.Equal<string list>(firstZonesCsv.Split(',') |> Array.toList, r.Topology.Value.Hosts.[0].Zones)
 
     [<Xunit.Theory>]
     [<Xunit.InlineData("(0.5P+0.5F+0.5M)")>]

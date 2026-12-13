@@ -93,8 +93,8 @@ module DisplayCds =
                 HostId = "single"
                 Role = policy.SingleHostRole
                 Compose = ZoneComposeKind.Split
-                ChannelStack = []
-                ActiveChannel = "" } ]
+                Zones = []
+                ActiveZone = "" } ]
         else
             []
 
