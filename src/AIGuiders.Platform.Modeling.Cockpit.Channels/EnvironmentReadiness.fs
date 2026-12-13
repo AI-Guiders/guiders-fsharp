@@ -3,7 +3,19 @@ namespace AIGuiders.Platform.Modeling.Cockpit.Channels
 open System.Collections.Generic
 open AIGuiders.Platform.Modeling.Cockpit.Las
 
-/// <summary>Stable cell ids for Environment Readiness deck (ADR 0063).</summary>
+/// <summary>Typed cell ids for Environment Readiness deck (ADR 0063).</summary>
+type EnvironmentReadinessCellId =
+    | DevToolsSection
+    | Agent
+    | EnvSection
+    | AgentNotesFile
+    | AgentNotesCanonPath
+    | NetcoreDbgPath
+    | CSharpLsp
+    | MarkdownLsp
+    | DotnetSdk
+
+/// <summary>Wire projection boundary for Environment Readiness cell ids.</summary>
 module EnvironmentReadinessCellIds =
     [<Literal>]
     let DevToolsSection = "environment_dev_tools_section"
@@ -23,6 +35,18 @@ module EnvironmentReadinessCellIds =
     let MarkdownLsp = "environment_markdown_lsp"
     [<Literal>]
     let DotnetSdk = "environment_dotnet_sdk"
+
+    let toWire =
+        function
+        | EnvironmentReadinessCellId.DevToolsSection -> DevToolsSection
+        | EnvironmentReadinessCellId.Agent -> Agent
+        | EnvironmentReadinessCellId.EnvSection -> EnvSection
+        | EnvironmentReadinessCellId.AgentNotesFile -> AgentNotesFile
+        | EnvironmentReadinessCellId.AgentNotesCanonPath -> AgentNotesCanonPath
+        | EnvironmentReadinessCellId.NetcoreDbgPath -> NetcoreDbgPath
+        | EnvironmentReadinessCellId.CSharpLsp -> CSharpLsp
+        | EnvironmentReadinessCellId.MarkdownLsp -> MarkdownLsp
+        | EnvironmentReadinessCellId.DotnetSdk -> DotnetSdk
 
 /// <summary>C# LSP row mode for ER lamp strip (product-specific messaging).</summary>
 [<CLIMutable>]

@@ -2,7 +2,10 @@ module AIGuiders.Platform.Modeling.Cockpit.Channels.Tests.ConformanceTests
 
 open System.Text.Json
 open Xunit
+open AIGuiders.Platform.Modeling.Core.Identity
+open AIGuiders.Platform.Modeling.Paths
 open AIGuiders.Platform.Modeling.Cockpit.Channels
+open AIGuiders.Platform.Modeling.Cockpit.DataBus
 open AIGuiders.Platform.Modeling.Cockpit.Las
 open AIGuiders.Platform.Modeling.Cockpit.Cds
 open AIGuiders.Platform.Modeling.Cockpit.Ids
@@ -41,21 +44,21 @@ let ``EnvReadiness: mergeExtension keeps core first, skips empty`` () =
 
 [<Fact>]
 let ``IdeHealth: decideScope — project iff startup AND signal`` () =
-    let project = IdeHealth.decideScope "src/Module.fs" false true
-    Assert.True project.IsProjectScope
-    Assert.Equal("src/Module.fs", project.ProjectPath)
+    let pid = ProjectId.create (LogicalPath.Create "src/Module.fsproj")
+    let project = IdeHealth.decideScope (Some pid) false true
+    Assert.Equal(IdeHealthScopeDecision.ProjectScope pid, project)
 
-    let solution = IdeHealth.decideScope "" false true
-    Assert.False solution.IsProjectScope
+    let solution = IdeHealth.decideScope None false true
+    Assert.Equal(IdeHealthScopeDecision.SolutionScope, solution)
 
-    let noSignal = IdeHealth.decideScope "src/Module.fs" false false
-    Assert.False noSignal.IsProjectScope
+    let noSignal = IdeHealth.decideScope (Some pid) false false
+    Assert.Equal(IdeHealthScopeDecision.SolutionScope, noSignal)
 
 [<Fact>]
-let ``IdeHealth: summarize idle/running/paused`` () =
-    Assert.Equal("idle", IdeHealth.summarizeDebug false false 0 0)
-    Assert.Equal("running\u2026", IdeHealth.summarizeDebug true false 0 0)
-    Assert.Equal("paused \u00B7 frames 3, vars 2", IdeHealth.summarizeDebug true true 3 2)
+let ``IdeHealth: classifyDebug idle/running/paused`` () =
+    Assert.Equal(DebugIdle, IdeHealth.classifyDebug false false 0 0)
+    Assert.Equal(DebugRunning, IdeHealth.classifyDebug true false 0 0)
+    Assert.Equal(DebugPaused(3, 2), IdeHealth.classifyDebug true true 3 2)
 
 [<Fact>]
 let ``Ids: hit shape + score sort`` () =

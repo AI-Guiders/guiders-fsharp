@@ -17,7 +17,9 @@ module DispatchPolicy =
         create
             [ DebugStateChanged
               GitStateChanged
-              IdeHostStateChanged ]
+              IdeHostStateChanged
+              DebugStatusEvent
+              GitStatusEvent ]
 
     let isBurst (eventId: EventId) (policy: DispatchPolicy) =
         Set.contains eventId policy.BurstEvents

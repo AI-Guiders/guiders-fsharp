@@ -1,6 +1,49 @@
 namespace AIGuiders.Platform.Modeling.Cockpit.DataBus
 
 open System
+open AIGuiders.Platform.Modeling.Core.Identity
+
+/// <summary>Typed Git branch name (never a detached raw string bag).</summary>
+[<Struct; StructuralEquality; StructuralComparison>]
+type BranchName =
+    | NamedBranch of name: string
+    | DetachedHead
+
+module BranchName =
+    let create (raw: string | null) =
+        if String.IsNullOrWhiteSpace raw then DetachedHead else NamedBranch(raw.Trim())
+
+    let toText =
+        function
+        | NamedBranch name -> name
+        | DetachedHead -> "HEAD"
+
+/// <summary>Pure domain Git working-tree health without UI string formatting.</summary>
+type GitWorkingTreeStatus =
+    | NoRepository
+    | Clean of branch: BranchName * head: CommitRef option
+    | Dirty of branch: BranchName * changedCount: int * head: CommitRef option
+
+/// <summary>Pure domain build health state.</summary>
+type BuildHealthStatus =
+    | BuildIdle
+    | BuildRunning
+    | BuildSucceeded of exitCode: int option
+    | BuildFailed of exitCode: int option
+
+/// <summary>Pure domain test execution health state.</summary>
+type TestRunStatus =
+    | TestsIdle
+    | TestsRunning
+    | TestsPassed of passed: int * total: int
+    | TestsFailed of failed: int * passed: int * total: int
+    | TestsImpacted of impactedCount: int
+
+/// <summary>Pure domain debug session health state.</summary>
+type DebugHealthStatus =
+    | DebugIdle
+    | DebugRunning
+    | DebugPaused of frameCount: int * variableCount: int
 
 /// <summary>Stable event id for bus catalog and dispatch policy (C# type name parity).</summary>
 type EventId =
@@ -11,6 +54,11 @@ type EventId =
     | IdeHostStateChanged
     | StartupProjectPathChanged
     | DeskSurfaceBuilt
+    | BuildStatusEvent
+    | TestsStatusEvent
+    | DebugStatusEvent
+    | GitStatusEvent
+    | StartupProjectEvent
 
     member this.TypeName =
         match this with
@@ -21,6 +69,11 @@ type EventId =
         | IdeHostStateChanged -> "IdeHostStateChanged"
         | StartupProjectPathChanged -> "StartupProjectPathChanged"
         | DeskSurfaceBuilt -> "DeskSurfaceBuilt"
+        | BuildStatusEvent -> "BuildStatusEvent"
+        | TestsStatusEvent -> "TestsStatusEvent"
+        | DebugStatusEvent -> "DebugStatusEvent"
+        | GitStatusEvent -> "GitStatusEvent"
+        | StartupProjectEvent -> "StartupProjectEvent"
 
 module EventId =
     let tryParse (name: string) =
@@ -32,6 +85,11 @@ module EventId =
         | "IdeHostStateChanged" -> Some IdeHostStateChanged
         | "StartupProjectPathChanged" -> Some StartupProjectPathChanged
         | "DeskSurfaceBuilt" -> Some DeskSurfaceBuilt
+        | "BuildStatusEvent" -> Some BuildStatusEvent
+        | "TestsStatusEvent" -> Some TestsStatusEvent
+        | "DebugStatusEvent" -> Some DebugStatusEvent
+        | "GitStatusEvent" -> Some GitStatusEvent
+        | "StartupProjectEvent" -> Some StartupProjectEvent
         | _ -> None
 
     let all =
@@ -41,7 +99,24 @@ module EventId =
           GitStateChanged
           IdeHostStateChanged
           StartupProjectPathChanged
-          DeskSurfaceBuilt ]
+          DeskSurfaceBuilt
+          BuildStatusEvent
+          TestsStatusEvent
+          DebugStatusEvent
+          GitStatusEvent
+          StartupProjectEvent ]
+
+/// <summary>Pure domain DataBus event: build health transition.</summary>
+type BuildStatusEvent = { Status: BuildHealthStatus }
+
+/// <summary>Pure domain DataBus event: test run transition.</summary>
+type TestsStatusEvent = { Status: TestRunStatus }
+
+/// <summary>Pure domain DataBus event: git repository status + optional CommitRef.</summary>
+type GitStatusEvent = { Status: GitWorkingTreeStatus }
+
+/// <summary>Pure domain DataBus event: active startup project identity.</summary>
+type StartupProjectEvent = { Project: ProjectId option }
 
 [<CLIMutable>]
 type BuildStateChanged =
