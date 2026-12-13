@@ -2,7 +2,7 @@ module AIGuiders.Platform.Modeling.Gdl.Presentation.Tests.ScreenBindingTests
 
 open System.Collections.Generic
 open Xunit
-open AIGuiders.Platform.Modeling.Gdl.Presentation
+open AIGuiders.Platform.Modeling.Presentation
 
 [<Fact>]
 let ``PhysicalScreenSelector factories: primary index ultrawide`` () =

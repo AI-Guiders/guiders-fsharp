@@ -1,4 +1,4 @@
-namespace AIGuiders.Platform.Modeling.Gdl.Presentation
+namespace AIGuiders.Platform.Modeling.Presentation
 
 open System.Collections.Generic
 
@@ -21,7 +21,6 @@ type PhysicalScreenSelector =
 
 module PhysicalScreenSelector =
 
-    /// <summary>Primary-screen selector (C# default-args shape).</summary>
     let primary : PhysicalScreenSelector =
         { Kind = PhysicalScreenSelectorKind.Primary
           ScreenIndex = None
@@ -31,7 +30,6 @@ module PhysicalScreenSelector =
           RegionWidth = None
           RegionHeight = None }
 
-    /// <summary>Index-based selector (C# default-args shape).</summary>
     let byIndex (index: int) : PhysicalScreenSelector =
         { Kind = PhysicalScreenSelectorKind.Index
           ScreenIndex = Some index
@@ -41,7 +39,6 @@ module PhysicalScreenSelector =
           RegionWidth = None
           RegionHeight = None }
 
-    /// <summary>Ultrawide normalized region selector (0..1).</summary>
     let ultrawide (left: double) (top: double) (width: double) (height: double) : PhysicalScreenSelector =
         { Kind = PhysicalScreenSelectorKind.UltrawideRegion
           ScreenIndex = None
@@ -56,7 +53,7 @@ type DisplayHostBinding =
     { HostIndex: int
       Screen: PhysicalScreenSelector }
 
-/// <summary>Operator / machine display layout — separate from PresentationTopology.</summary>
+/// <summary>Operator / machine display layout — neutral display mapping separate from role assignment.</summary>
 type DisplayBindingProfile =
     { ProfileId: string
       Bindings: IReadOnlyList<DisplayHostBinding> }

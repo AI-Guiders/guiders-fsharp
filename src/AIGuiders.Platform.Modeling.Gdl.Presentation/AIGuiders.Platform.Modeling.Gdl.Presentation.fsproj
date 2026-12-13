@@ -3,12 +3,13 @@
     <TargetFramework>net11.0</TargetFramework>
     <RootNamespace>AIGuiders.Platform.Modeling.Gdl.Presentation</RootNamespace>
     <AssemblyName>AIGuiders.Platform.Modeling.Gdl.Presentation</AssemblyName>
-    <Description>GDL presentation IR — F# mirror of Platform IR.Presentation + TopologyNotation.</Description>
+    <Description>Compatibility forwarder to AIGuiders.Platform.Modeling.Presentation for GDL packages.</Description>
     <PackageId>AIGuiders.Platform.Modeling.Gdl.Presentation</PackageId>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="Types.fs" />
-    <Compile Include="ScreenBinding.fs" />
-    <Compile Include="TopologyNotation.fs" />
+    <Compile Include="Compat.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\AIGuiders.Platform.Modeling.Presentation\AIGuiders.Platform.Modeling.Presentation.fsproj" />
   </ItemGroup>
 </Project>
