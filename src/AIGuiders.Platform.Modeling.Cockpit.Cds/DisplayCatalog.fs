@@ -1,7 +1,7 @@
 namespace AIGuiders.Platform.Modeling.Cockpit.Cds
 
 open System
-open AIGuiders.Platform.Modeling.Gdl.Presentation
+open AIGuiders.Platform.Modeling.Presentation
 
 /// <summary>How an instrument projects to the human display surface.</summary>
 type InstrumentProjectionKind =

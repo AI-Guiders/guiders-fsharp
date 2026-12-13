@@ -11,6 +11,6 @@
     <Compile Include="LampAlgebra.fs" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\AIGuiders.Platform.Modeling.Gdl.Presentation\AIGuiders.Platform.Modeling.Gdl.Presentation.fsproj" />
+    <ProjectReference Include="..\AIGuiders.Platform.Modeling.Presentation\AIGuiders.Platform.Modeling.Presentation.fsproj" />
   </ItemGroup>
 </Project>

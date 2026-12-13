@@ -1,6 +1,6 @@
 namespace AIGuiders.Platform.Modeling.Cockpit.Las
 
-open AIGuiders.Platform.Modeling.Gdl.Presentation
+open AIGuiders.Platform.Modeling.Presentation
 
 /// <summary>W/C/A annunciator lamp level (ADR 0021 / EICAS grammar).</summary>
 type AnnunciatorLampLevel =

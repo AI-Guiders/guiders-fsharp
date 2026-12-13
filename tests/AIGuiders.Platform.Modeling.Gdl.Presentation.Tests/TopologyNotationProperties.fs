@@ -3,7 +3,7 @@ namespace AIGuiders.Platform.Modeling.Gdl.Presentation.Tests
 open FsCheck
 open FsCheck.FSharp
 open FsCheck.Xunit
-open AIGuiders.Platform.Modeling.Gdl.Presentation
+open AIGuiders.Platform.Modeling.Presentation
 
 /// <summary>
 /// TopologyNotation.parse as executable laws (GUIDERS-FSHARP-ADR-0010).
@@ -132,49 +132,39 @@ module TopologyNotationProperties =
                     && t.Hosts.[0].Compose = ZoneComposeKind.Split
                 | None -> false))
 
-    /// CascadeIDE full presentation grammar parity: (F), (P+F+M), weights, (P+M)(F), custom grammar tokens.
-    [<Xunit.Fact>]
-    let ``TOPO full grammar: single (F), split (P+F+M), weighted, two-host (P+M)(F), custom grammar`` () =
-        let singleF = TopologyNotation.parse "(F)"
-        Xunit.Assert.True(singleF.IsSuccess, singleF.Error |> Option.defaultValue "")
-        Xunit.Assert.Equal(TopologyArrangement.SingleSurfaceCompositional, singleF.Topology.Value.Arrangement)
-        Xunit.Assert.Equal(1, singleF.Topology.Value.HostCount)
-        Xunit.Assert.Equal(AttentionDisplayRole.Forward, singleF.Topology.Value.Hosts.[0].Role)
+    /// CascadeIDE full presentation grammar parity (data-driven).
+    [<Xunit.Theory>]
+    [<Xunit.InlineData("(F)", TopologyArrangement.SingleSurfaceCompositional, 1, AttentionDisplayRole.Forward, "f")>]
+    [<Xunit.InlineData("(P+F+M)", TopologyArrangement.SingleSurfaceCompositional, 1, AttentionDisplayRole.Forward, "p,f,m")>]
+    [<Xunit.InlineData("(0.2P + 0.3F + 0.5M)", TopologyArrangement.SingleSurfaceCompositional, 1, AttentionDisplayRole.Forward, "p,f,m")>]
+    [<Xunit.InlineData("(P+M)(F)", TopologyArrangement.MultiHost, 2, AttentionDisplayRole.Pfd, "p,m")>]
+    [<Xunit.InlineData("(P+F)(M)", TopologyArrangement.MultiHost, 2, AttentionDisplayRole.Forward, "p,f")>]
+    let ``TOPO full grammar: valid wires`` (wire: string, arrangement: TopologyArrangement, hostCount: int, firstRole: AttentionDisplayRole, firstChannelsCsv: string) =
+        let r = TopologyNotation.parse wire
+        Xunit.Assert.True(r.IsSuccess, r.Error |> Option.defaultValue "")
+        Xunit.Assert.Equal(arrangement, r.Topology.Value.Arrangement)
+        Xunit.Assert.Equal(hostCount, r.Topology.Value.HostCount)
+        Xunit.Assert.Equal(firstRole, r.Topology.Value.Hosts.[0].Role)
+        Xunit.Assert.Equal<string list>(firstChannelsCsv.Split(',') |> Array.toList, r.Topology.Value.Hosts.[0].ChannelStack)
 
-        let pfm = TopologyNotation.parse "(P+F+M)"
-        Xunit.Assert.True(pfm.IsSuccess, pfm.Error |> Option.defaultValue "")
-        Xunit.Assert.Equal(TopologyArrangement.SingleSurfaceCompositional, pfm.Topology.Value.Arrangement)
-        Xunit.Assert.Equal(AttentionDisplayRole.Forward, pfm.Topology.Value.Hosts.[0].Role)
-        Xunit.Assert.Equal<string list>([ "p"; "f"; "m" ], pfm.Topology.Value.Hosts.[0].ChannelStack)
+    [<Xunit.Theory>]
+    [<Xunit.InlineData("(0.5P+0.5F+0.5M)")>]
+    [<Xunit.InlineData("(0.25P+F+M)")>]
+    [<Xunit.InlineData("(1M)")>]
+    [<Xunit.InlineData("(0.3P/0.7M)(F)")>]
+    let ``TOPO full grammar: invalid weights fail`` (wire: string) =
+        Xunit.Assert.False((TopologyNotation.parse wire).IsSuccess)
 
-        let weighted = TopologyNotation.parse "(0.2P + 0.3F + 0.5M)"
-        Xunit.Assert.True(weighted.IsSuccess, weighted.Error |> Option.defaultValue "")
-        Xunit.Assert.Equal<string list>([ "p"; "f"; "m" ], weighted.Topology.Value.Hosts.[0].ChannelStack)
-
-        let pmF = TopologyNotation.parse "(P+M)(F)"
-        Xunit.Assert.True(pmF.IsSuccess, pmF.Error |> Option.defaultValue "")
-        Xunit.Assert.Equal(TopologyArrangement.MultiHost, pmF.Topology.Value.Arrangement)
-        Xunit.Assert.Equal(2, pmF.Topology.Value.HostCount)
-        Xunit.Assert.Equal(AttentionDisplayRole.Pfd, pmF.Topology.Value.Hosts.[0].Role)
-        Xunit.Assert.Equal<string list>([ "p"; "m" ], pmF.Topology.Value.Hosts.[0].ChannelStack)
-        Xunit.Assert.Equal(AttentionDisplayRole.Forward, pmF.Topology.Value.Hosts.[1].Role)
-
-        let badSum = TopologyNotation.parse "(0.5P+0.5F+0.5M)"
-        Xunit.Assert.False(badSum.IsSuccess)
-
-        let singleWeight = TopologyNotation.parse "(1M)"
-        Xunit.Assert.False(singleWeight.IsSuccess)
-
-        let oneOfWeight = TopologyNotation.parse "(0.3P/0.7M)(F)"
-        Xunit.Assert.False(oneOfWeight.IsSuccess)
-
-        let customGrammar =
-            TopologyGrammar.FromSettings("[]", "|", ";", "Pfd", "Lob", "Mfd")
-        let custom = TopologyNotation.parseWithGrammar customGrammar "[Pfd;Lob]|[Mfd]"
-        Xunit.Assert.True(custom.IsSuccess, custom.Error |> Option.defaultValue "")
-        Xunit.Assert.Equal(2, custom.Topology.Value.HostCount)
-        Xunit.Assert.Equal(AttentionDisplayRole.Forward, custom.Topology.Value.Hosts.[0].Role)
-        Xunit.Assert.Equal(AttentionDisplayRole.Mfd, custom.Topology.Value.Hosts.[1].Role)
+    [<Xunit.Theory>]
+    [<Xunit.InlineData("[]", "|", ";", "Pfd", "Lob", "Mfd", "[Pfd;Lob]|[Mfd]", 2, AttentionDisplayRole.Forward, AttentionDisplayRole.Mfd)>]
+    [<Xunit.InlineData("()", " ", "|", "PFD", "Forward", "MFD", "(PFD|Forward|MFD)", 1, AttentionDisplayRole.Forward, AttentionDisplayRole.Forward)>]
+    let ``TOPO full grammar: custom tokens`` (brackets, betweenScreens, betweenZones, pfd, fwd, mfd, wire, hostCount, firstRole, lastRole) =
+        let g = TopologyGrammar.FromSettings(brackets, betweenScreens, betweenZones, pfd, fwd, mfd)
+        let r = TopologyNotation.parseWithGrammar g wire
+        Xunit.Assert.True(r.IsSuccess, r.Error |> Option.defaultValue "")
+        Xunit.Assert.Equal(hostCount, r.Topology.Value.HostCount)
+        Xunit.Assert.Equal(firstRole, r.Topology.Value.Hosts.[0].Role)
+        Xunit.Assert.Equal(lastRole, r.Topology.Value.Hosts.[hostCount - 1].Role)
 
     /// Totality: parse never throws on arbitrary junk; Ok implies 0–3 hosts; blank fails.
     [<Property>]

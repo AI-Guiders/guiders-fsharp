@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>AIGuiders.Platform.Modeling.Presentation</RootNamespace>
+    <AssemblyName>AIGuiders.Platform.Modeling.Presentation</AssemblyName>
+    <Description>Pure presentation domain — operators, tokens, screen composition algebra, logical hosts, and physical display binding.</Description>
+    <PackageId>AIGuiders.Platform.Modeling.Presentation</PackageId>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Defaults\presentation-grammar.json" LogicalName="presentation-grammar.json" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="Types.fs" />
+    <Compile Include="ScreenBinding.fs" />
+    <Compile Include="TopologyNotation.fs" />
+  </ItemGroup>
+</Project>
